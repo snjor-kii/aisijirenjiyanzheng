@@ -12,10 +12,24 @@
   const COLOR = Object.fromEntries(['black', 'surface', 'surface-raised', 'green', 'green-deep', 'text', 'muted', 'line', 'white'].map(key => [key, getComputedStyle(document.documentElement).getPropertyValue('--' + key).trim()]));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-  const tpl = (str, vars) => String(str).replace(/\{(\w+)\}/g, (match, key) => key in vars ? vars[key] : match);
   const pad = n => String(n).padStart(2, '0');
   const wait = ms => new Promise(resolve => setTimeout(resolve, reducedMotion.matches ? 0 : ms));
-  let state = { spots: [], name: null, revealed: false }, busy = false, storageAvailable = true, resultUrl = '', toastTimer, returnFocus = null, resultGeneration = 0;
+  let state = { schema: 2, arrivals: [], opened: [], spots: [], name: null, revealed: false }, busy = false, storageAvailable = true, resultUrl = '', toastTimer, returnFocus = null, resultGeneration = 0;
+  function normalize(saved) {
+    const ids = values => [...new Set(Array.isArray(values) ? values.filter(id => SPOTS.some(s => s.id === id)) : [])];
+    const arrivals = ids(saved?.schema === 2 ? saved.arrivals : saved?.spots);
+    const candidates = saved?.schema === 2 ? saved.opened : arrivals.flatMap(id => GROUPS[SPOTS.findIndex(s => s.id === id)]);
+    const opened = [...new Set(Array.isArray(candidates) ? candidates.filter(index => Number.isInteger(index) && index >= 0 && index < 9 && arrivals.includes(SPOTS[GROUPS.findIndex(group => group.includes(index))].id)) : [])];
+    const spots = SPOTS.filter((spot, i) => arrivals.includes(spot.id) && GROUPS[i].every(index => opened.includes(index))).map(spot => spot.id);
+    return { schema: 2, arrivals, opened, spots, name: typeof saved?.name === 'string' ? [...saved.name].slice(0, 16).join('') : null, revealed: saved?.revealed === true && spots.length === 3 };
+  }
+  function mergeProgress() {
+    if (!storageAvailable) return;
+    try {
+      const latest = normalize(JSON.parse(localStorage.getItem(STORE) || 'null'));
+      state = normalize({ ...state, arrivals: [...state.arrivals, ...latest.arrivals], opened: [...state.opened, ...latest.opened] });
+    } catch { /* The current page can continue without persistent storage. */ }
+  }
   function toast(text) {
     $('#toast').textContent = text;
     $('#toast').classList.add('show');
@@ -23,12 +37,10 @@
     toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 3200);
   }
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
-    if (saved && typeof saved === 'object') {
-      state.spots = [...new Set(Array.isArray(saved.spots) ? saved.spots.filter(id => SPOTS.some(s => s.id === id)) : [])];
-      state.name = typeof saved.name === 'string' ? [...saved.name].slice(0, 16).join('') : null;
-      state.revealed = saved.revealed === true && state.spots.length === 3;
-    }
+    const raw = localStorage.getItem(STORE);
+    let saved = null;
+    try { saved = JSON.parse(raw || 'null'); } catch { /* Corrupt progress is reset without disabling working storage. */ }
+    state = normalize(saved);
     localStorage.setItem(STORE, JSON.stringify(state));
   } catch {
     storageAvailable = false;
@@ -40,7 +52,11 @@
     catch { storageAvailable = false; toast('进度暂未保存；当前页面仍可继续，请先保存完成后的纪念图。'); }
   }
   const done = id => state.spots.includes(id);
+  const opened = index => state.opened.includes(index);
   const owner = index => SPOTS[GROUPS.findIndex(group => group.includes(index))];
+  const arrived = id => state.arrivals.includes(id);
+  const remaining = spot => GROUPS[SPOTS.indexOf(spot)].filter(index => !opened(index));
+  const duration = token => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(token));
 
   // Artwork is separate from check-in state; one capped loop drives all nine tiles.
   let frame = 0, lastFrame = 0, artTime = 0, pageActive = true, boardVisible = true;
@@ -50,7 +66,7 @@
   }
   function paintArtwork() {
     artCanvases.forEach(({ canvas, ctx }, index) => {
-      window.AIRArt.render(ctx, index, canvas.width, artTime, done(owner(index).id));
+      window.AIRArt.render(ctx, index, canvas.width, artTime, opened(index));
     });
   }
   const canAnimate = () => pageActive && boardVisible && !document.hidden && !reducedMotion.matches && !state.revealed && !$('#modal').open && !$('#board').classList.contains('is-flipping');
@@ -88,9 +104,9 @@
       await ensurePostcard();
       COUNTER.request();
       $('#board').classList.add('is-flipping'); render();
-      await wait(1200);
+      await wait(duration('--flip-duration'));
       $('#board').classList.add('is-merging');
-      await wait(720);
+      await wait(duration('--merge-duration'));
       state.revealed = true; save(); render();
       $('#postcard').focus({ preventScroll: true });    } catch { toast('明信片暂未载入，请再次点击验证；九格进度仍保留。'); }
     finally { $('#board').classList.remove('is-flipping'); busy = false; render(); }
@@ -112,7 +128,7 @@
     $('#grid').innerHTML = MOTIFS.map((name, i) => `<button type="button" class="tile" data-tile="${i}" aria-label="图块 ${i + 1}，${name}，对应${owner(i).name}，尚未验证"><span class="tile-inner"><span class="tile-front"><canvas aria-hidden="true"></canvas>${songTag(i)}<span class="tile-state" aria-hidden="true"></span></span><span class="tile-back" aria-hidden="true"></span></span></button>`).join('');
     $$('.tile').forEach(button => {
       const index = Number(button.dataset.tile);
-      button.addEventListener('click', () => details(owner(index), index));
+      button.addEventListener('click', () => openTile(index));
       const canvas = button.querySelector('canvas'); canvas.width = canvas.height = 320;
       artCanvases.push({ canvas, ctx: canvas.getContext('2d') });
       const back = button.querySelector('.tile-back');
@@ -125,16 +141,17 @@
   function $$(selector) { return [...document.querySelectorAll(selector)]; }
   function render() {
     $$('.tile').forEach((button, index) => {
-      const checked = done(owner(index).id);
-      button.classList.toggle('is-done', checked); button.disabled = busy || state.revealed;
+      const checked = opened(index), ready = arrived(owner(index).id) && !checked;
+      button.classList.toggle('is-done', checked); button.classList.toggle('is-ready', ready); button.disabled = busy || state.revealed;
       const track = TRACKS[index];
       button.querySelector('.song-tag').hidden = !checked;
+      button.querySelector('.tile-state').textContent = ready ? '点开显影' : checked ? '已显影' : '';
       const song = checked ? `，曲序 ${track.order}《${track.title}》` : '';
-      button.setAttribute('aria-label', `图块 ${index + 1}，${MOTIFS[index]}${song}，对应${owner(index).name}，${checked ? '已验证' : '尚未验证'}，点击查看站点${checked ? '与歌曲' : ''}`);
+      button.setAttribute('aria-label', `图块 ${index + 1}，${MOTIFS[index]}${song}，对应${owner(index).name}，${checked ? '已显影，点击重看' : ready ? '已到站，点击显影' : '未到站，点击查看扫码提示'}`);
       button.tabIndex = state.revealed ? -1 : 0;
     });
-    const count = state.spots.length;
-    $('#verify').innerHTML = `${busy ? ($('#board').classList.contains('is-flipping') ? '翻面中' : '验证中') : state.revealed ? '保存留念' : '验证'}<span>${count * 3} / 9</span>`;
+    const count = state.spots.length, tiles = state.opened.length;
+    $('#verify').innerHTML = `${busy ? ($('#board').classList.contains('is-flipping') ? '翻面中' : '验证中') : state.revealed ? '保存留念' : '验证'}<span>${tiles} / 9</span>`;
     $('#verify').classList.toggle('is-ready', count === 3 && !busy);
     $('#board').classList.toggle('is-revealed', state.revealed);
     if (!state.revealed && !busy) $('#board').classList.remove('is-merging');
@@ -142,12 +159,12 @@
     $('#grid').setAttribute('aria-hidden', String(state.revealed));
     $('#backToGrid').hidden = !state.revealed;
     $('#backToGrid').disabled = busy;
-    $('#boardCaption').textContent = state.revealed ? '超级电脑 / 记忆已显影' : '内向的记忆 / 外向的冲撞';
-    $('#visualCount').textContent = state.revealed ? '09—VERIFIED' : pad(count * 3) + '—09';
+    $('#boardCaption').textContent = state.revealed ? '记忆\n已显影' : state.arrivals.length > count ? '点开呼吸亮起的图块' : '内向的记忆 / 外向的冲撞';
+    $('#visualCount').textContent = state.revealed ? '09—VERIFIED' : pad(tiles) + '—09';
     fitGrid(); paintArtwork(); syncAnimation();
     $('#verify').disabled = busy;
     if (DEMO) renderDemo();
-    $('#systemStatus').textContent = busy ? '正在验证，请稍候' : state.revealed ? '验证通过，已展示完整超级电脑明信片，可保存留念' : count === 3 ? '九格已完成，请点击验证翻面' : `已打卡 ${count} 站，共 ${count * 3} 格`; 
+    $('#systemStatus').textContent = busy ? '正在验证，请稍候' : state.revealed ? '已显影，可保存明信片' : count === 3 ? '九格已显影，请点击验证翻面' : `已到站 ${state.arrivals.length} 站，已完成 ${count} 站，已显影 ${tiles} 格；逐一点开呼吸亮起的图块`;
   }
   function openModal(code, content) {
     if ($('#modal').open) $('#modal').close();
@@ -166,7 +183,7 @@
   $('#modal').addEventListener('close', () => { if ($('#modal').open) return; if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true }); syncAnimation(); });
   function modalArt(index, verified = true) {
     const canvas = $('#modalBody .modal-art');
-    if (canvas) { canvas.classList.toggle('is-locked', !verified); canvas.width = canvas.height = 360; motif(canvas.getContext('2d'), index, 0, 0, 360, verified); }
+    if (canvas) { canvas.classList.toggle('is-locked', !verified); canvas.width = canvas.height = 640; motif(canvas.getContext('2d'), index, 0, 0, canvas.width, verified); }
   }
   function lyricCredit(spot) {
     return `<a href="${esc(spot.lyricSource.url)}" target="_blank" rel="noopener noreferrer">艾热 AIR《${esc(spot.lyricSource.title)}》</a>`;
@@ -174,46 +191,35 @@
   function lyricQuote(spot) {
     return `<p class="lyric">“${esc(spot.line)}”</p><p class="lyric-credit">— ${lyricCredit(spot)}</p>`;
   }
-  function details(spot, index = GROUPS[SPOTS.indexOf(spot)][0]) {
+  function details(spot, index = GROUPS[SPOTS.indexOf(spot)][0], fresh = false) {
     if (busy) return;
-    const checked = done(spot.id);
-    openModal(`MODULE_${pad(index + 1)} / ${checked ? 'VERIFIED' : 'AWAITING'}`, `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">${checked ? 'CONNECTION VERIFIED' : 'OFFLINE CONNECTION'}</div><h2 id="modalTitle">${esc(spot.name)}</h2>${checked ? songDetails(index) : ''}${lyricQuote(spot)}<p>${esc(spot.place)}</p><p class="small-note">关联图块：${GROUPS[SPOTS.indexOf(spot)].map(i => pad(i + 1)).join(' / ')}<br>${checked ? '这一站已经验证成功，不会重复增加进度。' : '请到对应应援点，扫码或碰 NFC 打开该站打卡链接。仅点按图块不会增加进度。'}</p><button type="button" class="button" id="detailAction">回到九宫格</button></section>`);
+    const checked = opened(index), left = remaining(spot).length;
+    const note = done(spot.id) ? '这一站三格已显影，点位打卡完成。' : arrived(spot.id) ? `本点位已显影 ${3 - left} / 3。回到九宫格，逐一点开剩余 ${left} 个呼吸亮起的图块。` : '请到对应应援点，扫码或碰 NFC 激活本站三格，再逐一点开显影。';
+    openModal(`MODULE_${pad(index + 1)} / ${checked ? 'REVEALED' : 'AWAITING'}`, `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">${checked ? 'MEMORY REVEALED' : 'OFFLINE CONNECTION'}</div><h2 id="modalTitle">${esc(spot.name)}</h2>${checked ? songDetails(index) : ''}${lyricQuote(spot)}<p class="small-note">${esc(note)}${state.spots.length === 3 ? '<br>九格已就绪。回到九宫格后，手动点击验证。' : ''}</p><button type="button" class="button" id="detailAction">回到九宫格</button></section>`);
     modalArt(index, checked);
+    if (fresh) $('#modalBody .modal-art').classList.add('is-opening');
     $('#detailAction').onclick = closeModal;
   }
-  async function light(id) {
+  function openTile(index) {
+    if (busy || state.revealed) return;
+    mergeProgress();
+    const spot = owner(index), fresh = arrived(spot.id) && !opened(index);
+    if (fresh) {
+      state.opened.push(index); state = normalize(state); resultUrl = ''; save();
+    }
+    render(); details(spot, index, fresh);
+  }
+  function light(id) {
     const spot = SPOTS.find(s => s.id === id);
     if (!spot) return toast(T.toast.unknownSpot);
     if (busy) return;
-    if (done(id)) { toast(tpl(T.toast.already, { name: spot.name })); return details(spot); }
-    busy = true; render();
-    if (innerWidth <= 700) $('#board').scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'center' });
-    const tiles = GROUPS[SPOTS.indexOf(spot)].map(index => $(`.tile[data-tile="${index}"]`));
-    try {
-      for (const tile of tiles) { tile.classList.add('scanning'); await wait(110); }
-      await wait(620);
-      try {
-        const latest = JSON.parse(localStorage.getItem(STORE) || 'null');
-        if (Array.isArray(latest?.spots)) state.spots = [...new Set([...state.spots, ...latest.spots.filter(value => SPOTS.some(s => s.id === value))])];
-      } catch { /* The current page can continue without persistent storage. */ }
-      if (!done(id)) state.spots.push(id);
-      resultUrl = ''; save();
-      render();
-      tiles.forEach(tile => { tile.classList.remove('scanning'); tile.classList.add('pop'); setTimeout(() => tile.classList.remove('pop'), 700); });
-      if (state.spots.length === 3) {
-        const flash = document.createElement('div'); flash.className = 'completion-flash'; document.body.append(flash); setTimeout(() => flash.remove(), 700);      }
-      await wait(250);
-      showLit(spot);
-      if (DEMO) $('#demoFeedback').textContent = `${spot.name}：演示打卡成功，对应三格已显影。`;
-    } catch {
-      toast('验证动效未能完成，请重试这一站。');
-    } finally { busy = false; tiles.forEach(tile => tile.classList.remove('scanning')); render(); }
-  }
-  function showLit(spot) {
-    const count = state.spots.length, all = count === 3, rest = SPOTS.filter(s => !done(s.id));
-    openModal(`CONNECTION_${pad(count)} / VERIFIED`, `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">第 ${count} 站 · 验证成功</div><h2 id="modalTitle">${esc(spot.name)}</h2>${lyricQuote(spot)}<div class="modal-progress">${SPOTS.map((s, i) => `<span class="${done(s.id) ? 'on' : ''}">${pad(i + 1)} / ${done(s.id) ? 'OK' : 'WAIT'}</span>`).join('')}</div><button class="button" id="litNext" type="button">${esc(all ? '回到九宫格 · 点击验证' : T.litModal.next)}</button><p class="small-note">${esc(all ? '九格已经就绪。点击验证，一起翻面。' : tpl(T.litModal.left, { left: rest.length, names: rest.map(s => s.name).join(' · ') }))}<br>九宫格已验证 ${count * 3} / 9</p></section>`);
-    modalArt(GROUPS[SPOTS.indexOf(spot)][0]);
-    $('#litNext').onclick = () => { closeModal(); if (all) { $('#verify').focus({ preventScroll: true }); toast('九格就绪，点击验证。'); } };
+    mergeProgress();
+    const repeat = arrived(id);
+    if (!repeat) state.arrivals.push(id);
+    state = normalize(state); save(); render();
+    if (innerWidth <= 700 && !state.revealed) $('#board').scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'center' });
+    toast(done(id) ? `${spot.name}：三格已显影，不会重复打卡。` : `${spot.name}：${repeat ? '继续' : '请'}点开呼吸亮起的 ${remaining(spot).length} 个图块。`);
+    if (DEMO) $('#demoFeedback').textContent = `${spot.name}：已模拟到站扫码，逐一点开三格后才完成打卡。`;
   }
   function toResult() {
     if (state.spots.length !== 3) return toast('还差 ' + (3 - state.spots.length) + ' 站，请先到应援点完成验证。');
@@ -264,9 +270,8 @@
       text('位', left + 76 + width, 222, 36, COLOR.green);
       text('完成人机验证的人', left, 275, 32);
     } else {
-      text('人机验证', left, 165, 72, COLOR.green);
-      text('已完成', left, 225, 48);
-      text('九格记忆完整显影', left, 275, 28, COLOR.muted);
+      text('记忆', left, 165, 72, COLOR.green);
+      text('已显影', left, 245, 72, COLOR.green);
     }
     ctx.textAlign = 'right';
     text(state.name ? '@' + state.name : '匿名热气球', right, 143, 26);
@@ -277,7 +282,7 @@
     return c.toDataURL('image/png');
   }
   async function showResult() {
-    openModal('ACCESS GRANTED / 09 VERIFIED', `<section class="modal-content"><div class="modal-eyebrow">ALL LIT · 3 / 3</div><h2 id="modalTitle">超级电脑 · 记忆已显影</h2><div class="result-meta"><span>09 MODULES VERIFIED</span><span>CONCEPT MEMENTO</span></div><p class="rank-status" id="rankStatus" role="status">${esc(rankStatus())}</p><figure class="reward"><span class="reward-loading" id="resultLoading">${esc(T.done.loading)}</span><img id="resultImg" alt="超级电脑明信片完整原图，完成编号、个人ID和验证记录置于独立黑绿留念区" hidden></figure><p class="small-note">${esc(T.done.hint)}<br>编号按匿名浏览器记录统计，不代表实名认证或到场鉴权；纪念图不作为奖品核销凭证。</p><button class="button" id="saveImage" type="button" disabled>${esc(T.done.save)}</button><a class="button secondary" href="${esc(T.links.messages)}" target="_blank" rel="noopener">${esc(T.done.goMessage)}</a><button class="button secondary rank-retry" id="retryRank" type="button" hidden>重试领取编号</button><button class="button secondary" id="editId" type="button">修改 ID / 匿名</button></section>`);
+    openModal('ACCESS GRANTED / 09 VERIFIED', `<section class="modal-content"><h2 id="modalTitle">已显影</h2><p class="rank-status" id="rankStatus" role="status">${esc(rankStatus())}</p><figure class="reward"><span class="reward-loading" id="resultLoading">${esc(T.done.loading)}</span><img id="resultImg" alt="超级电脑明信片完整原图，完成编号、个人ID和验证记录置于独立黑绿留念区" hidden></figure><p class="small-note">${esc(T.done.hint)}<br>编号按匿名浏览器记录统计，不代表实名认证或到场鉴权；纪念图不作为奖品核销凭证。</p><button class="button" id="saveImage" type="button" disabled>${esc(T.done.save)}</button><a class="button secondary" href="${esc(T.links.messages)}" target="_blank" rel="noopener">${esc(T.done.goMessage)}</a><button class="button secondary rank-retry" id="retryRank" type="button" hidden>重试领取编号</button><button class="button secondary" id="editId" type="button">修改 ID / 匿名</button></section>`);
     const generation = ++resultGeneration;
     $('#editId').onclick = askId;
     $('#retryRank').onclick = () => { resultUrl = ''; showResult(); };
@@ -299,7 +304,7 @@
     }
   }
   function buildDemo() {
-    $('#demoStations').innerHTML = SPOTS.map((spot, i) => `<fieldset class="demo-station" data-demo-station="${esc(spot.id)}"><legend>${pad(i + 1)} / ${esc(spot.name)}</legend><p>“${esc(spot.line)}”<br>— ${lyricCredit(spot)}</p><div class="demo-actions"><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="success" aria-pressed="false">打卡成功</button><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="clear" aria-pressed="true">未打卡</button><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="fail">模拟失败</button></div><span class="demo-state">未打卡</span></fieldset>`).join('');
+    $('#demoStations').innerHTML = SPOTS.map((spot, i) => `<fieldset class="demo-station" data-demo-station="${esc(spot.id)}"><legend>${pad(i + 1)} / ${esc(spot.name)}</legend><p>“${esc(spot.line)}”<br>— ${lyricCredit(spot)}</p><div class="demo-actions"><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="success" aria-pressed="false">模拟扫码成功</button><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="clear" aria-pressed="true">未打卡</button><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="fail">模拟失败</button></div><span class="demo-state">未打卡</span></fieldset>`).join('');
     $('#demoStations').addEventListener('click', event => {
       const button = event.target.closest('[data-demo-action]');
       if (!button || busy) return;
@@ -311,25 +316,26 @@
         toast('模拟打卡失败，未增加进度。');
         return;
       }
-      state.spots = state.spots.filter(value => value !== id);
-      state.revealed = false; resultUrl = ''; closeModal(); save(); render();
+      mergeProgress();
+      state.arrivals = state.arrivals.filter(value => value !== id);
+      state.opened = state.opened.filter(index => owner(index).id !== id);
+      state.revealed = false; state = normalize(state); resultUrl = ''; closeModal(); save(); render();
       $('#demoFeedback').textContent = `${spot.name}：已恢复未打卡，对应三格重新朦胧。`;
     });
   }
   function renderDemo() {
     SPOTS.forEach(spot => {
       const row = $(`[data-demo-station="${spot.id}"]`), checked = done(spot.id);
-      row.querySelector('.demo-state').textContent = checked ? '打卡成功 · 3 格已显影' : '未打卡 · 3 格待显影';
-      row.querySelector('[data-demo-action="success"]').setAttribute('aria-pressed', String(checked));
-      row.querySelector('[data-demo-action="clear"]').setAttribute('aria-pressed', String(!checked));
+      row.querySelector('.demo-state').textContent = checked ? '打卡完成 · 3 格已显影' : arrived(spot.id) ? `已到站 · ${3 - remaining(spot).length} / 3 格已显影` : '未到站 · 3 格待激活';
+      row.querySelector('[data-demo-action="success"]').setAttribute('aria-pressed', String(arrived(spot.id)));
+      row.querySelector('[data-demo-action="clear"]').setAttribute('aria-pressed', String(!arrived(spot.id)));
       row.querySelectorAll('button').forEach(button => { button.disabled = busy; });
     });
   }
   $('#verify').onclick = () => {
     if (busy) return;
     if (state.spots.length === 3) return state.revealed ? toResult() : reveal();
-    const next = SPOTS.find(s => !done(s.id));
-    toast('还差 ' + (3 - state.spots.length) + ' 站；到站后才能验证，不需要选图。'); details(next);
+    toast(state.arrivals.length > state.spots.length ? `还有 ${9 - state.opened.length} 格待显影；先逐一点开呼吸亮起的图块。` : '请先到应援点扫码，再逐一点开本站三格。');
   };
   $('#backToGrid').onclick = flipBack;
   document.addEventListener('visibilitychange', syncAnimation);
@@ -351,10 +357,7 @@
   window.addEventListener('storage', event => {
     if (event.key !== STORE || busy) return;
     try {
-      const saved = JSON.parse(event.newValue || '{}');
-      state.spots = [...new Set(Array.isArray(saved.spots) ? saved.spots.filter(id => SPOTS.some(s => s.id === id)) : [])];
-      state.revealed = saved.revealed === true && state.spots.length === 3;
-      state.name = typeof saved.name === 'string' ? [...saved.name].slice(0, 16).join('') : null;
+      state = normalize(JSON.parse(event.newValue || '{}'));
       resultUrl = ''; closeModal(); render();
     } catch { /* Invalid external storage does not change the current session. */ }
   });

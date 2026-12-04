@@ -40,9 +40,11 @@
   --grid-angle: -1.4deg;
   --warm: #d0a779;
   --paper: #cbd2bd;
-  --flip-duration: 1200ms;
+  --flip-duration: 2200ms;
+  --merge-duration: 1000ms;
+  --ready-duration: 2800ms;
   --locked-blur: calc(var(--unit) * 3);
-  --reveal-duration: 900ms;
+  --reveal-duration: 1400ms;
   --dock-width: var(--board-width);
   --white: #ffffff;
   --art-black: #070907;
