@@ -261,30 +261,45 @@
   }
 
   function skyline(c, t) {
-    glow(c, 154, 134, 180, P.green, .26);
+    const sunX = 164, sunY = 112 + Math.sin(t * .14) * 3, radius = 82 + Math.sin(t * .12) * 2;
+    glow(c, sunX, sunY, 132, P.warm, .36);
+    glow(c, 146, 194, 154, P.green, .18);
     stars(c, 8, t);
-    c.save(); c.translate(145, 171); c.rotate(-.25);
-    for (let k = 0; k < 14; k++) {
-      const x = -136 + k * 20, p = fields[8][k], h = 30 + p.r * 151;
-      const shift = Math.sin(t * .22 + k * .8) * 3;
-      path(c, [[x + shift, 39], [x + shift, 39 - h], [x + 13 + shift, 34 - h], [x + 13 + shift, 34]], k % 4 === 0 ? P.green : P.pale);
-      path(c, [[x + 13 + shift, 34 - h], [x + 20 + shift, 44 - h], [x + 20 + shift, 45], [x + 13 + shift, 34]], k % 3 ? P.buildingSide : P.violet);
-      c.fillStyle = P.black;
-      for (let y = 49 - h; y < 27; y += 11) c.fillRect(x + 4 + shift, y, 3, 5);
-      line(c, [[x + 5 + shift, 37 - h], [x + 5 + shift, 23 - h]], P.green, .7);
+    c.save(); c.translate(sunX, sunY);
+    const sunset = c.createLinearGradient(0, -radius, 0, radius);
+    sunset.addColorStop(0, P.pale); sunset.addColorStop(.4, P.warm); sunset.addColorStop(1, P.moss);
+    ellipse(c, 0, 0, radius, radius, sunset, P.warm); c.clip();
+    c.globalAlpha = .5;
+    for (let k = 0; k < 8; k++) {
+      const y = -8 + k * 12 + Math.sin(t * .22 + k) * 2;
+      c.fillStyle = P.black; c.fillRect(-radius, y, radius * 2, 1 + k * .6);
+      line(c, [[-radius, y - 2], [radius, y - 2]], P.warm, .5);
+    } c.restore();
+    c.save(); c.translate(147, 209); c.rotate(-.1);
+    const towers = [[-132, 24, 82], [-90, 28, 112], [-44, 32, 126], [16, 26, 94], [79, 24, 116]];
+    towers.forEach(([x, w, h], k) => {
+      const shift = Math.sin(t * .22 + k * .8) * 1.5;
+      path(c, [[x + shift, 28], [x + shift, 28 - h], [x + w + shift, 23 - h], [x + w + shift, 23]], k === 2 ? P.moss : P.ink, P.green, .6);
+      path(c, [[x + w + shift, 23 - h], [x + w + 7 + shift, 31 - h], [x + w + 7 + shift, 32], [x + w + shift, 23]], P.buildingSide);
+      c.save(); c.fillStyle = P.warm; c.globalAlpha = .5 + Math.sin(t * .3 + k) * .12;
+      for (let y = 39 - h; y < 17; y += 12) {
+        c.fillRect(x + 6 + shift, y, 2, 4); c.fillRect(x + w - 8 + shift, y - 1, 2, 4);
+      } c.restore();
+      line(c, [[x + w / 2 + shift, 25 - h], [x + w / 2 + shift, 14 - h]], P.pale, .7);
+    });
+    path(c, [[-145, 28], [140, 28], [175, 106], [-102, 106]], P.ground);
+    c.save(); c.globalAlpha = .18; ellipse(c, 18, 45, 94, 9, P.warm); c.restore();
+    for (let k = 0; k < 6; k++) {
+      line(c, [[-139 + k * 53, 30], [-95 + k * 45, 110]], P.perspectiveLine, .5);
+      line(c, [[-125, 40 + k * 10], [155, 40 + k * 10]], P.perspectiveLine, .5);
     }
-    path(c, [[-145, 39], [140, 39], [175, 118], [-102, 118]], P.ground);
-    for (let k = 0; k < 11; k++) {
-      line(c, [[-139 + k * 28, 41], [-95 + k * 24, 122]], P.perspectiveLine, .5);
-      line(c, [[-125, 49 + k * 6], [155, 49 + k * 6]], P.perspectiveLine, .5);
-    }
-    const y = 10 + Math.sin(t * .24) * 14;
-    line(c, [[-160, y], [163, y - 14]], P.green, 3); line(c, [[-160, y + 3], [163, y - 11]], P.pale, .7);
-    c.save(); c.globalAlpha = .44;
-    for (let k = 0; k < 4; k++) {
-      const yy = -20 + k * 36 + Math.sin(t * .2 + k) * 4;
-      c.fillStyle = P.black; c.fillRect(-150, yy, 320, 5);
-      c.fillStyle = P.violet; c.fillRect(-120 + k * 19, yy + 4, 88, 1);
+    const y = 8 + Math.sin(t * .24) * 9;
+    line(c, [[-160, y], [163, y - 8]], P.green, 1.5); line(c, [[-160, y + 2], [163, y - 6]], P.pale, .5);
+    c.save(); c.globalAlpha = .28;
+    for (let k = 0; k < 2; k++) {
+      const yy = -26 + k * 55 + Math.sin(t * .2 + k) * 3;
+      c.fillStyle = P.black; c.fillRect(-150, yy, 320, 2);
+      c.fillStyle = P.warm; c.fillRect(-120 + k * 41, yy + 2, 74, 1);
     } c.restore(); c.restore(); code(c, 8, 195, 267, 87, P.green);
   }
 
