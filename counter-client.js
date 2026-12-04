@@ -1,6 +1,11 @@
 (() => {
   'use strict';
   const T = JSON.parse(document.querySelector('#content').textContent);
+  // Demo never reads the live identity or submits a completion, even if an endpoint is configured.
+  if (document.body.dataset.demo === 'true') {
+    window.AIRCounter = { rank: null, status: 'demo', configured: false, request: () => Promise.resolve(null) };
+    return;
+  }
   const STORE = 'aisiji-completion-v1';
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   let record = { completionId: null, rank: null }, pending = null;

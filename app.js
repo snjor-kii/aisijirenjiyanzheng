@@ -6,7 +6,8 @@
   const GROUPS = [[0, 4, 8], [1, 5, 6], [2, 3, 7]];
   const MOTIFS = window.AIRArt.names;
   const TRACKS = T.artworkTracks;
-  const STORE = 'aisiji-checkin-v1';
+  const DEMO = document.body.dataset.demo === 'true';
+  const STORE = DEMO ? 'aisiji-demo-checkin-v1' : 'aisiji-checkin-v1';
   const COUNTER = window.AIRCounter;
   const COLOR = Object.fromEntries(['black', 'surface', 'surface-raised', 'green', 'green-deep', 'text', 'muted', 'line', 'white'].map(key => [key, getComputedStyle(document.documentElement).getPropertyValue('--' + key).trim()]));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,7 +15,7 @@
   const tpl = (str, vars) => String(str).replace(/\{(\w+)\}/g, (match, key) => key in vars ? vars[key] : match);
   const pad = n => String(n).padStart(2, '0');
   const wait = ms => new Promise(resolve => setTimeout(resolve, reducedMotion.matches ? 0 : ms));
-  let state = { spots: [], name: null, revealed: false }, busy = false, sound = false, audio = null, storageAvailable = true, resultUrl = '', toastTimer, returnFocus = null, resultGeneration = 0;
+  let state = { spots: [], name: null, revealed: false }, busy = false, storageAvailable = true, resultUrl = '', toastTimer, returnFocus = null, resultGeneration = 0;
   function toast(text) {
     $('#toast').textContent = text;
     $('#toast').classList.add('show');
@@ -42,7 +43,7 @@
   const owner = index => SPOTS[GROUPS.findIndex(group => group.includes(index))];
 
   // Artwork is separate from check-in state; one capped loop drives all nine tiles.
-  let frame = 0, lastFrame = 0, artTime = 0, motionPaused = false, pageActive = true, boardVisible = true;
+  let frame = 0, lastFrame = 0, artTime = 0, pageActive = true, boardVisible = true;
   const artCanvases = [];
   function motif(ctx, index, x, y, size, verified = false) {
     ctx.save(); ctx.translate(x, y); window.AIRArt.render(ctx, index, size, 0, verified); ctx.restore();
@@ -52,7 +53,7 @@
       window.AIRArt.render(ctx, index, canvas.width, artTime, done(owner(index).id));
     });
   }
-  const canAnimate = () => pageActive && boardVisible && !document.hidden && !reducedMotion.matches && !motionPaused && !state.revealed && !$('#modal').open && !$('#board').classList.contains('is-flipping');
+  const canAnimate = () => pageActive && boardVisible && !document.hidden && !reducedMotion.matches && !state.revealed && !$('#modal').open && !$('#board').classList.contains('is-flipping');
   function tick(now) {
     frame = 0;
     if (!canAnimate()) { lastFrame = 0; return; }
@@ -65,9 +66,6 @@
   function syncAnimation() {
     cancelAnimationFrame(frame); frame = 0; lastFrame = 0;
     if (canAnimate()) frame = requestAnimationFrame(tick);
-    $('#motion').textContent = reducedMotion.matches ? '静态模式' : motionPaused ? '继续动态' : '暂停动态';
-    $('#motion').setAttribute('aria-pressed', String(motionPaused || reducedMotion.matches));
-    $('#motion').disabled = reducedMotion.matches || busy || state.revealed;
   }
   function fitGrid() {
     const expanded = state.revealed || $('#board').classList.contains('is-flipping');
@@ -94,8 +92,7 @@
       $('#board').classList.add('is-merging');
       await wait(720);
       state.revealed = true; save(); render();
-      $('#postcard').focus({ preventScroll: true }); beep(true);
-    } catch { toast('明信片暂未载入，请再次点击验证；九格进度仍保留。'); }
+      $('#postcard').focus({ preventScroll: true });    } catch { toast('明信片暂未载入，请再次点击验证；九格进度仍保留。'); }
     finally { $('#board').classList.remove('is-flipping'); busy = false; render(); }
   }
   function flipBack() {
@@ -148,7 +145,8 @@
     $('#boardCaption').textContent = state.revealed ? '超级电脑 / 记忆已显影' : '内向的记忆 / 外向的冲撞';
     $('#visualCount').textContent = state.revealed ? '09—VERIFIED' : pad(count * 3) + '—09';
     fitGrid(); paintArtwork(); syncAnimation();
-    $('#verify').disabled = busy; $('#reset').disabled = busy;
+    $('#verify').disabled = busy;
+    if (DEMO) renderDemo();
     $('#systemStatus').textContent = busy ? '正在验证，请稍候' : state.revealed ? '验证通过，已展示完整超级电脑明信片，可保存留念' : count === 3 ? '九格已完成，请点击验证翻面' : `已打卡 ${count} 站，共 ${count * 3} 格`; 
   }
   function openModal(code, content) {
@@ -173,18 +171,9 @@
   function details(spot, index = GROUPS[SPOTS.indexOf(spot)][0]) {
     if (busy) return;
     const checked = done(spot.id);
-    openModal(`MODULE_${pad(index + 1)} / ${checked ? 'VERIFIED' : 'AWAITING'}`, `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">${checked ? 'CONNECTION VERIFIED' : 'OFFLINE CONNECTION'}</div><h2 id="modalTitle">${esc(spot.name)}</h2>${checked ? songDetails(index) : ''}<p class="lyric">“${esc(spot.lyric)}”</p><p>${esc(spot.place)}</p><p class="small-note">关联图块：${GROUPS[SPOTS.indexOf(spot)].map(i => pad(i + 1)).join(' / ')}<br>${checked ? '这一站已经验证成功，不会重复增加进度。' : '请到对应应援点，扫码或碰 NFC 打开该站打卡链接。仅点按图块不会增加进度。'}</p><button type="button" class="button" id="detailAction">回到九宫格</button></section>`);
+    openModal(`MODULE_${pad(index + 1)} / ${checked ? 'VERIFIED' : 'AWAITING'}`, `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">${checked ? 'CONNECTION VERIFIED' : 'OFFLINE CONNECTION'}</div><h2 id="modalTitle">${esc(spot.name)}</h2>${checked ? songDetails(index) : ''}<p class="lyric">“${esc(spot.line)}”</p><p>${esc(spot.place)}</p><p class="small-note">关联图块：${GROUPS[SPOTS.indexOf(spot)].map(i => pad(i + 1)).join(' / ')}<br>${checked ? '这一站已经验证成功，不会重复增加进度。' : '请到对应应援点，扫码或碰 NFC 打开该站打卡链接。仅点按图块不会增加进度。'}</p><button type="button" class="button" id="detailAction">回到九宫格</button></section>`);
     modalArt(index, checked);
     $('#detailAction').onclick = closeModal;
-  }
-  function beep(final = false) {
-    if (!sound || !audio) return;
-    try {
-      const oscillator = audio.createOscillator(), gain = audio.createGain();
-      oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(final ? 880 : 440, audio.currentTime);
-      gain.gain.setValueAtTime(.025, audio.currentTime); gain.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + .18);
-      oscillator.connect(gain); gain.connect(audio.destination); oscillator.start(); oscillator.stop(audio.currentTime + .2);
-    } catch { /* Audio is optional; verification is entirely visual. */ }
   }
   async function light(id) {
     const spot = SPOTS.find(s => s.id === id);
@@ -195,7 +184,7 @@
     if (innerWidth <= 700) $('#board').scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'center' });
     const tiles = GROUPS[SPOTS.indexOf(spot)].map(index => $(`.tile[data-tile="${index}"]`));
     try {
-      for (const tile of tiles) { tile.classList.add('scanning'); beep(); await wait(110); }
+      for (const tile of tiles) { tile.classList.add('scanning'); await wait(110); }
       await wait(620);
       try {
         const latest = JSON.parse(localStorage.getItem(STORE) || 'null');
@@ -206,17 +195,17 @@
       render();
       tiles.forEach(tile => { tile.classList.remove('scanning'); tile.classList.add('pop'); setTimeout(() => tile.classList.remove('pop'), 700); });
       if (state.spots.length === 3) {
-        const flash = document.createElement('div'); flash.className = 'completion-flash'; document.body.append(flash); setTimeout(() => flash.remove(), 700); beep(true);
-      }
+        const flash = document.createElement('div'); flash.className = 'completion-flash'; document.body.append(flash); setTimeout(() => flash.remove(), 700);      }
       await wait(250);
       showLit(spot);
+      if (DEMO) $('#demoFeedback').textContent = `${spot.name}：演示打卡成功，对应三格已显影。`;
     } catch {
       toast('验证动效未能完成，请重试这一站。');
     } finally { busy = false; tiles.forEach(tile => tile.classList.remove('scanning')); render(); }
   }
   function showLit(spot) {
     const count = state.spots.length, all = count === 3, rest = SPOTS.filter(s => !done(s.id));
-    openModal(`CONNECTION_${pad(count)} / VERIFIED`, `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">第 ${count} 站 · 验证成功</div><h2 id="modalTitle">${esc(spot.name)}</h2><p class="lyric">“${esc(spot.lyric)}”</p><div class="modal-progress">${SPOTS.map((s, i) => `<span class="${done(s.id) ? 'on' : ''}">${pad(i + 1)} / ${done(s.id) ? 'OK' : 'WAIT'}</span>`).join('')}</div><button class="button" id="litNext" type="button">${esc(all ? '回到九宫格 · 点击验证' : T.litModal.next)}</button><p class="small-note">${esc(all ? '九格已经就绪。点击验证，一起翻面。' : tpl(T.litModal.left, { left: rest.length, names: rest.map(s => s.name).join(' · ') }))}<br>九宫格已验证 ${count * 3} / 9</p></section>`);
+    openModal(`CONNECTION_${pad(count)} / VERIFIED`, `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">第 ${count} 站 · 验证成功</div><h2 id="modalTitle">${esc(spot.name)}</h2><p class="lyric">“${esc(spot.line)}”</p><div class="modal-progress">${SPOTS.map((s, i) => `<span class="${done(s.id) ? 'on' : ''}">${pad(i + 1)} / ${done(s.id) ? 'OK' : 'WAIT'}</span>`).join('')}</div><button class="button" id="litNext" type="button">${esc(all ? '回到九宫格 · 点击验证' : T.litModal.next)}</button><p class="small-note">${esc(all ? '九格已经就绪。点击验证，一起翻面。' : tpl(T.litModal.left, { left: rest.length, names: rest.map(s => s.name).join(' · ') }))}<br>九宫格已验证 ${count * 3} / 9</p></section>`);
     modalArt(GROUPS[SPOTS.indexOf(spot)][0]);
     $('#litNext').onclick = () => { closeModal(); if (all) { $('#verify').focus({ preventScroll: true }); toast('九格就绪，点击验证。'); } };
   }
@@ -239,6 +228,7 @@
   }
   function setId(name) { state.name = name; resultUrl = ''; save(); closeModal(); showResult(); }
   function rankStatus() {
+    if (DEMO) return 'DEMO · 演示完成，不领取正式编号';
     if (COUNTER.rank) return `你是第 ${COUNTER.rank} 位完成人机验证的人`;
     return ({ pending: '正在领取完成编号…', unconfigured: '编号服务未接入 · 验证记录已保存', storage: '当前浏览器无法保存编号，验证记录仍可留念', offline: '当前离线，暂未取得编号；可先保存无编号纪念图', error: '暂未取得编号；可重试，九格进度不会清空' })[COUNTER.status] || '完成编号尚未领取';
   }
@@ -277,7 +267,7 @@
     text(state.name ? '@' + state.name : '匿名热气球', right, 143, 26);
     text('03 CHECK-INS / 09 TILES', right, 194, 18, COLOR.muted, 'Consolas, monospace');
     ctx.strokeStyle = COLOR.line; ctx.beginPath(); ctx.moveTo(left, top + 317); ctx.lineTo(right, top + 317); ctx.stroke();
-    text(rank ? '编号按匿名记录统计' : '完成编号未取得', right, 363, 18, COLOR.muted);
+    text(DEMO ? 'DEMO / 不计入正式编号' : rank ? '编号按匿名记录统计' : '完成编号未取得', right, 363, 18, COLOR.muted);
     ctx.textAlign = 'left'; text('SUPER AI / MEMORY MEMENTO', left, 363, 20, COLOR.muted, 'Consolas, monospace');
     return c.toDataURL('image/png');
   }
@@ -303,17 +293,32 @@
       const retry = $('#saveImage'); retry.disabled = false; retry.textContent = '重新生成'; retry.onclick = showResult;
     }
   }
-  function help() {
-    openModal('PROTOCOL / HOW TO CONNECT', `<section class="modal-content modal-body-left"><div class="modal-eyebrow">OFFLINE CHECK-IN / ONLINE MEMORY</div><h2 id="modalTitle">${esc(T.sheet.howTitle)}</h2><ol class="info-list">${T.sheet.howSteps.map(step => `<li>${esc(step)}</li>`).join('')}</ol><p>每一站关联三个图块，三站集齐后点击验证，九格会同步翻面拼成完整明信片。翻面后可填写 ID／匿名保存；翻回可以重看动态图块，不清空进度。这里不考察识图能力，也不会请求定位、相机或登录权限。</p><p>每一站有独立打卡链接，访问该链接会解锁对应三格；主页没有地点按钮，也不提供模拟打卡捷径。请用同一个浏览器打开三条链接。进度仅保存在本浏览器；换设备、切换微信内置浏览器或清除数据不能自动恢复。</p><button class="button" id="helpDone" type="button">回到验证台</button></section>`);
-    $('#helpDone').onclick = closeModal;
+  function buildDemo() {
+    $('#demoStations').innerHTML = SPOTS.map((spot, i) => `<fieldset class="demo-station" data-demo-station="${esc(spot.id)}"><legend>${pad(i + 1)} / ${esc(spot.name)}</legend><p>${esc(spot.line)}</p><div class="demo-actions"><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="success" aria-pressed="false">打卡成功</button><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="clear" aria-pressed="true">未打卡</button><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="fail">模拟失败</button></div><span class="demo-state">未打卡</span></fieldset>`).join('');
+    $('#demoStations').addEventListener('click', event => {
+      const button = event.target.closest('[data-demo-action]');
+      if (!button || busy) return;
+      const id = button.dataset.demoId, spot = SPOTS.find(s => s.id === id);
+      if (!spot) return;
+      if (button.dataset.demoAction === 'success') return light(id);
+      if (button.dataset.demoAction === 'fail') {
+        $('#demoFeedback').textContent = `${spot.name}：模拟打卡失败，进度保持不变，可再次尝试。`;
+        toast('模拟打卡失败，未增加进度。');
+        return;
+      }
+      state.spots = state.spots.filter(value => value !== id);
+      state.revealed = false; resultUrl = ''; closeModal(); save(); render();
+      $('#demoFeedback').textContent = `${spot.name}：已恢复未打卡，对应三格重新朦胧。`;
+    });
   }
-  function reset() {
-    if (busy) return;
-    openModal('LOCAL SESSION / RESET', `<section class="modal-content"><div class="modal-eyebrow">RESTART EXPERIENCE</div><h2 id="modalTitle">重新体验？</h2><p>将清空本页的三站进度和填写的 ID。完成编号会保留，重新体验不重复计数。<br>不会影响原版集星记录，已下载的纪念图仍保留。</p><button class="button" id="confirmReset" type="button">确认重置</button><button class="button secondary" id="cancelReset" type="button">继续保留</button></section>`);
-    $('#cancelReset').onclick = closeModal;
-    $('#confirmReset').onclick = () => {
-      state = { spots: [], name: null, revealed: false }; resultUrl = ''; resultGeneration++; save(); closeModal(); render(); toast(T.toast.reset);
-    };
+  function renderDemo() {
+    SPOTS.forEach(spot => {
+      const row = $(`[data-demo-station="${spot.id}"]`), checked = done(spot.id);
+      row.querySelector('.demo-state').textContent = checked ? '打卡成功 · 3 格已显影' : '未打卡 · 3 格待显影';
+      row.querySelector('[data-demo-action="success"]').setAttribute('aria-pressed', String(checked));
+      row.querySelector('[data-demo-action="clear"]').setAttribute('aria-pressed', String(!checked));
+      row.querySelectorAll('button').forEach(button => { button.disabled = busy; });
+    });
   }
   $('#verify').onclick = () => {
     if (busy) return;
@@ -321,30 +326,13 @@
     const next = SPOTS.find(s => !done(s.id));
     toast('还差 ' + (3 - state.spots.length) + ' 站；到站后才能验证，不需要选图。'); details(next);
   };
-  $('#reset').onclick = reset; $('#help').onclick = help;
   $('#backToGrid').onclick = flipBack;
-  $('#motion').onclick = () => { motionPaused = !motionPaused; syncAnimation(); };
   document.addEventListener('visibilitychange', syncAnimation);
   window.addEventListener('pagehide', () => { pageActive = false; syncAnimation(); });
   window.addEventListener('pageshow', () => { pageActive = true; syncAnimation(); });
   reducedMotion.addEventListener('change', () => { paintArtwork(); syncAnimation(); });
   new ResizeObserver(fitGrid).observe($('#artStage'));
   new IntersectionObserver(entries => { boardVisible = entries[0].isIntersecting; syncAnimation(); }).observe($('#board'));
-  $('#sound').onclick = async () => {
-    if (sound) { sound = false; }
-    else {
-      try {
-        const Audio = window.AudioContext || window.webkitAudioContext;
-        if (!Audio) throw Error('unsupported');
-        audio ||= new Audio(); await audio.resume(); sound = true; beep();
-      } catch { sound = false; toast('当前浏览器无法启用声音，视觉验证不受影响。'); }
-    }
-    $('#sound').textContent = '声音 ' + (sound ? 'ON' : 'OFF'); $('#sound').setAttribute('aria-pressed', String(sound));
-  };
-  $('#about').onclick = () => {
-    openModal('ABOUT / DEMO BUILD', `<section class="modal-content modal-body-left"><div class="modal-eyebrow">SUPER COMPUTER / CONCEPT EDITION</div><h2 id="modalTitle">关于这个演示</h2><p>以你提供的验证码与明信片为依据。向内：电脑、对讲机、真空、月亮，暖色的私人记忆；向外：墙、天空裂口、城市的嘴、兽化、天际线，向外的冲撞。宇宙、时间、故障、点云和旧胶片颗粒融入九种动态图形。沿用原版三站演示与寄语入口。</p><p>${esc(T.albumContext.lens)}<br>${esc(T.albumContext.sections)}</p><p>${esc(T.albumContext.source)}<br>${esc(T.albumContext.interview)}</p><p>交互节奏参考 <a class="reference-link" target="_blank" rel="noopener" href="https://github.com/StarFold146/nyx">Nyx 开源仓库</a> 的点击反馈、错峰出现与轻量浮层；本演示没有运行或接入它的服务。</p><p>这是艺术打卡体验，不是真实人机验证。城市与点位仍为旧版演示内容；访问链接不等于到场鉴权，也不提供奖品核销或跨设备同步。完成编号仅在独立服务成功返回后显示，按匿名浏览器记录统计，不等于真实人数。</p><button class="button" id="aboutDone" type="button">回到验证台</button></section>`);
-    $('#aboutDone').onclick = closeModal;
-  };
   // Pointer feedback is non-blocking; it never writes check-in state.
   let lastTap = 0;
   document.addEventListener('pointerdown', event => {
@@ -365,6 +353,7 @@
       resultUrl = ''; closeModal(); render();
     } catch { /* Invalid external storage does not change the current session. */ }
   });
+  if (DEMO) buildDemo();
   build();
   const entry = new URL(location.href), arrivals = entry.searchParams.getAll('checkin');
   if (arrivals.length) {

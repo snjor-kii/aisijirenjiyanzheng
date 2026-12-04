@@ -22,7 +22,7 @@ jobs:
       - name: Assemble public static files
         run: |
           mkdir _site
-          cp index.html tokens.css style.css artwork.js counter-client.js app.js postcard.png _site/
+          cp index.html demo.html tokens.css style.css artwork.js counter-client.js app.js postcard.png _site/
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
