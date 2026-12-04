@@ -263,7 +263,6 @@
       text('九格记忆完整显影', left, 275, 28, COLOR.muted);
     }
     ctx.textAlign = 'right';
-    text('艾思集', right, 94, 32, COLOR.green);
     text(state.name ? '@' + state.name : '匿名热气球', right, 143, 26);
     text('03 CHECK-INS / 09 TILES', right, 194, 18, COLOR.muted, 'Consolas, monospace');
     ctx.strokeStyle = COLOR.line; ctx.beginPath(); ctx.moveTo(left, top + 317); ctx.lineTo(right, top + 317); ctx.stroke();
