@@ -8,20 +8,20 @@
 - 新增 `demo.html`，每站可手动「打卡成功」「未打卡」及「模拟失败」。撤销恢复对应三格的模糊状态、隐藏歌名并取消明信片展示；失败不增加进度，成功后仍需明确点击验证。
 - Demo 使用 `aisiji-demo-checkin-v1`，正式页使用 `aisiji-checkin-v1`。进度、ID 与明信片状态隔离；Demo 不读取正式编号身份，也不向编号接口提交请求，即使接口已配置。演示纪念图标注 DEMO，不领取活动编号。
 - 正式页没有模拟打卡按钮；Demo 控制入口不会通过主页查询参数开启。
-- 三站名称和文案按用户提供的元素重新创作，不沿用杭州点位，不声称为官方歌词或访谈原话。
+- 三站名称和元素说明按用户提供的意象创作，不沿用杭州点位。成功弹窗和图块详情改用《艾·思集》的歌词短句，紧邻标注歌名与音乐平台来源；Demo 同步采用同一份内容。
 
 ## 三站与入口
 
-| 站点 | 原创应援文案 | 解锁元素 | 打卡入口（已上线） |
+| 站点 | 弹窗歌词短句与出处 | 解锁元素 | 打卡入口（已上线） |
 | --- | --- | --- | --- |
-| 01 记忆终端 | 把记忆写进终端，穿过水泥墙，抵达自己的天际线。 | 电脑、水泥墙、天际线 | https://snjor-kii.github.io/aisijirenjiyanzheng/?checkin=1 |
-| 02 私频破空 | 调到自己的频率，让回声穿过裂开的天空。 | 时空对讲机、天空裂口、城市的嘴脸 | https://snjor-kii.github.io/aisijirenjiyanzheng/?checkin=2 |
-| 03 月面回响 | 把时间藏进月亮，在真空里积蓄一次冲撞。 | 真空、月亮、兽化 | https://snjor-kii.github.io/aisijirenjiyanzheng/?checkin=3 |
+| 01 记忆终端 | 「我的所有灵感都源于自我竞争」——艾热 AIR [《超级电脑》／酷狗音乐](https://www.kugou.com/mixsong/dnply1c3.html) | 电脑、水泥墙、天际线 | https://snjor-kii.github.io/aisijirenjiyanzheng/?checkin=1 |
+| 02 私频破空 | 「把这一张放给小时候 用时空对讲机」——艾热 AIR [《时空对讲机》／酷狗音乐](https://www.kugou.com/mixsong/dnplxtba.html) | 时空对讲机、天空裂口、城市的嘴脸 | https://snjor-kii.github.io/aisijirenjiyanzheng/?checkin=2 |
+| 03 月面回响 | 「那我求你鼓起勇气 和我站在一起」——艾热 AIR [《月亮》／酷狗音乐](https://www.kugou.com/mixsong/dnplxyff.html) | 真空、月亮、兽化 | https://snjor-kii.github.io/aisijirenjiyanzheng/?checkin=3 |
 
 - 正式页：https://snjor-kii.github.io/aisijirenjiyanzheng/
 - 独立 Demo：https://snjor-kii.github.io/aisijirenjiyanzheng/demo.html
 
-[GitHub Pages 发布流程](https://github.com/snjor-kii/aisijirenjiyanzheng/actions/runs/47369891755)已成功。正式页与 Demo 均已实际访问；16 项线上 Chromium 检查通过，覆盖三条入口、显影翻面、原图、Demo 成功／失败／撤销和正式进度隔离，无运行时异常。
+[首次 GitHub Pages 发布流程](https://github.com/snjor-kii/aisijirenjiyanzheng/actions/runs/47369891755)已成功。此前正式页与 Demo 完成 16 项线上 Chromium 检查，覆盖三条入口、显影翻面、原图、Demo 成功／失败／撤销和正式进度隔离，无运行时异常。本轮歌词版本的本地验收见「验证」章节，后续发布状态可查看[最新 Pages 工作流](https://github.com/snjor-kii/aisijirenjiyanzheng/actions/workflows/pages.yml)。
 
 三个正式入口需在同一浏览器、同一域名下打开。每个有效入口解锁三格；顺序不限、重复不增加进度。处理后移除打卡参数，刷新不会重复提交；非法值或重复参数拒绝打卡。分享链接本身不证明真实到场。跨设备、Safari 与微信内置浏览器之间不共享进度。
 
@@ -70,7 +70,7 @@ Demo 在读取正式 UUID 之前即退出编号逻辑；不使用演示数字伪
 
 ## 验证
 
-135 项 Chromium 实际浏览器检查通过，无运行时异常；覆盖正式页精简、独立 Demo 成功／撤销／失败与隔离、三站原创文案、URL 入口、模糊显影、正式歌名、同步翻面、编号幂等与重试、PNG 下载、刷新、存储拒绝、多标签页和减少动态效果。
+165 项 Chromium 实际浏览器检查通过，无运行时异常；覆盖正式页精简、独立 Demo 成功／撤销／失败与隔离、三站歌词原文与歌名来源、URL 入口、模糊显影、正式歌名、同步翻面、编号幂等与重试、PNG 下载、刷新、存储拒绝、多标签页和减少动态效果。
 
 编号后端另有 33 项本地 Worker / SQLite 检查通过；没有接入生产计数。
 
@@ -78,7 +78,7 @@ Demo 在读取正式 UUID 之前即退出编号逻辑；不使用演示数字伪
 
 后端测试使用实际 Worker 处理函数和本地 SQLite 事务；浏览器测试的编号来自隔离测试服务，不写入生产计数，也不是 Cloudflare 部署验收。
 
-GitHub Pages 已上线并完成 16 项实际线上浏览器检查。未在真机 Safari／微信验收；未部署或绑定 Cloudflare D1。线下使用前还需真机、二维码/NFC、浏览器跳转与核销验收。
+GitHub Pages 已上线，此前版本完成 16 项实际线上浏览器检查；本轮歌词内容另经本地实际浏览器回归。未在真机 Safari／微信验收；未部署或绑定 Cloudflare D1。线下使用前还需真机、二维码/NFC、浏览器跳转与核销验收。
 
 ## 内容依据与边界
 
@@ -86,4 +86,4 @@ GitHub Pages 已上线并完成 16 项实际线上浏览器检查。未在真机
 
 九格对应：02 超级电脑、05 时空对讲机、21 真空地带、12 月亮、09 水泥墙、10 天破了个窟窿、17 城市的嘴脸、04 耶、19 天际线。电脑格不显示「暖色调」副标题；「兽化」为《耶》的歌词意象，不是歌名。
 
-三站名与新文案为基于上述元素的原创应援创作，不是实际场地名称，暂无城市或物理地址配置。交互节奏参考 [Nyx](https://github.com/StarFold146/nyx)，未运行该仓库代码或接入其服务。正式页与 Demo 均不修改原版杭州站的进度、计数或线上代码。
+三站名称与元素说明为原创应援创作，不是实际场地名称，暂无城市或物理地址配置。弹窗引号内仅使用上表所列的歌词短句，依据对应歌曲页的公开检索内容保留原文，不把改写句或元素说明冒充歌词；界面名称仍按用户要求使用「艾思集」。交互节奏参考 [Nyx](https://github.com/StarFold146/nyx)，未运行该仓库代码或接入其服务。正式页与 Demo 均不修改原版杭州站的进度、计数或线上代码。

@@ -168,10 +168,16 @@
     const canvas = $('#modalBody .modal-art');
     if (canvas) { canvas.classList.toggle('is-locked', !verified); canvas.width = canvas.height = 360; motif(canvas.getContext('2d'), index, 0, 0, 360, verified); }
   }
+  function lyricCredit(spot) {
+    return `<a href="${esc(spot.lyricSource.url)}" target="_blank" rel="noopener noreferrer">艾热 AIR《${esc(spot.lyricSource.title)}》</a>`;
+  }
+  function lyricQuote(spot) {
+    return `<p class="lyric">“${esc(spot.line)}”</p><p class="lyric-credit">— ${lyricCredit(spot)}</p>`;
+  }
   function details(spot, index = GROUPS[SPOTS.indexOf(spot)][0]) {
     if (busy) return;
     const checked = done(spot.id);
-    openModal(`MODULE_${pad(index + 1)} / ${checked ? 'VERIFIED' : 'AWAITING'}`, `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">${checked ? 'CONNECTION VERIFIED' : 'OFFLINE CONNECTION'}</div><h2 id="modalTitle">${esc(spot.name)}</h2>${checked ? songDetails(index) : ''}<p class="lyric">“${esc(spot.line)}”</p><p>${esc(spot.place)}</p><p class="small-note">关联图块：${GROUPS[SPOTS.indexOf(spot)].map(i => pad(i + 1)).join(' / ')}<br>${checked ? '这一站已经验证成功，不会重复增加进度。' : '请到对应应援点，扫码或碰 NFC 打开该站打卡链接。仅点按图块不会增加进度。'}</p><button type="button" class="button" id="detailAction">回到九宫格</button></section>`);
+    openModal(`MODULE_${pad(index + 1)} / ${checked ? 'VERIFIED' : 'AWAITING'}`, `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">${checked ? 'CONNECTION VERIFIED' : 'OFFLINE CONNECTION'}</div><h2 id="modalTitle">${esc(spot.name)}</h2>${checked ? songDetails(index) : ''}${lyricQuote(spot)}<p>${esc(spot.place)}</p><p class="small-note">关联图块：${GROUPS[SPOTS.indexOf(spot)].map(i => pad(i + 1)).join(' / ')}<br>${checked ? '这一站已经验证成功，不会重复增加进度。' : '请到对应应援点，扫码或碰 NFC 打开该站打卡链接。仅点按图块不会增加进度。'}</p><button type="button" class="button" id="detailAction">回到九宫格</button></section>`);
     modalArt(index, checked);
     $('#detailAction').onclick = closeModal;
   }
@@ -205,7 +211,7 @@
   }
   function showLit(spot) {
     const count = state.spots.length, all = count === 3, rest = SPOTS.filter(s => !done(s.id));
-    openModal(`CONNECTION_${pad(count)} / VERIFIED`, `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">第 ${count} 站 · 验证成功</div><h2 id="modalTitle">${esc(spot.name)}</h2><p class="lyric">“${esc(spot.line)}”</p><div class="modal-progress">${SPOTS.map((s, i) => `<span class="${done(s.id) ? 'on' : ''}">${pad(i + 1)} / ${done(s.id) ? 'OK' : 'WAIT'}</span>`).join('')}</div><button class="button" id="litNext" type="button">${esc(all ? '回到九宫格 · 点击验证' : T.litModal.next)}</button><p class="small-note">${esc(all ? '九格已经就绪。点击验证，一起翻面。' : tpl(T.litModal.left, { left: rest.length, names: rest.map(s => s.name).join(' · ') }))}<br>九宫格已验证 ${count * 3} / 9</p></section>`);
+    openModal(`CONNECTION_${pad(count)} / VERIFIED`, `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">第 ${count} 站 · 验证成功</div><h2 id="modalTitle">${esc(spot.name)}</h2>${lyricQuote(spot)}<div class="modal-progress">${SPOTS.map((s, i) => `<span class="${done(s.id) ? 'on' : ''}">${pad(i + 1)} / ${done(s.id) ? 'OK' : 'WAIT'}</span>`).join('')}</div><button class="button" id="litNext" type="button">${esc(all ? '回到九宫格 · 点击验证' : T.litModal.next)}</button><p class="small-note">${esc(all ? '九格已经就绪。点击验证，一起翻面。' : tpl(T.litModal.left, { left: rest.length, names: rest.map(s => s.name).join(' · ') }))}<br>九宫格已验证 ${count * 3} / 9</p></section>`);
     modalArt(GROUPS[SPOTS.indexOf(spot)][0]);
     $('#litNext').onclick = () => { closeModal(); if (all) { $('#verify').focus({ preventScroll: true }); toast('九格就绪，点击验证。'); } };
   }
@@ -293,7 +299,7 @@
     }
   }
   function buildDemo() {
-    $('#demoStations').innerHTML = SPOTS.map((spot, i) => `<fieldset class="demo-station" data-demo-station="${esc(spot.id)}"><legend>${pad(i + 1)} / ${esc(spot.name)}</legend><p>${esc(spot.line)}</p><div class="demo-actions"><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="success" aria-pressed="false">打卡成功</button><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="clear" aria-pressed="true">未打卡</button><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="fail">模拟失败</button></div><span class="demo-state">未打卡</span></fieldset>`).join('');
+    $('#demoStations').innerHTML = SPOTS.map((spot, i) => `<fieldset class="demo-station" data-demo-station="${esc(spot.id)}"><legend>${pad(i + 1)} / ${esc(spot.name)}</legend><p>“${esc(spot.line)}”<br>— ${lyricCredit(spot)}</p><div class="demo-actions"><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="success" aria-pressed="false">打卡成功</button><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="clear" aria-pressed="true">未打卡</button><button type="button" class="utility" data-demo-id="${esc(spot.id)}" data-demo-action="fail">模拟失败</button></div><span class="demo-state">未打卡</span></fieldset>`).join('');
     $('#demoStations').addEventListener('click', event => {
       const button = event.target.closest('[data-demo-action]');
       if (!button || busy) return;
