@@ -1,0 +1,12 @@
+node_modules/
+.wrangler/
+.env
+.env.*
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.pem
+*.key
+deploy_ed25519*
+known_hosts
+.DS_Store

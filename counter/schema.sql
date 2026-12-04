@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS completions (
+  completion_id TEXT NOT NULL PRIMARY KEY,
+  rank INTEGER NOT NULL UNIQUE CHECK (rank > 0)
+);
