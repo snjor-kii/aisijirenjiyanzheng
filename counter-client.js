@@ -1,6 +1,6 @@
-(() => {
+window.AIRCounterReady = (async () => {
   'use strict';
-  const T = JSON.parse(document.querySelector('#content').textContent);
+  const { content: T } = await window.AIRContentReady;
   // Demo never reads the live identity or submits a completion, even if an endpoint is configured.
   if (document.body.dataset.demo === 'true') {
     window.AIRCounter = { rank: null, status: 'demo', configured: false, request: () => Promise.resolve(null) };

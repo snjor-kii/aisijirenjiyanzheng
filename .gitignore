@@ -10,3 +10,4 @@ node_modules/
 deploy_ed25519*
 known_hosts
 .DS_Store
+_offline/

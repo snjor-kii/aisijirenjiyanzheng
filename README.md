@@ -2,7 +2,14 @@
 
 原生 HTML、CSS、JavaScript 与 Canvas，无框架、安装步骤或外部字体依赖。
 
-## 本轮更新
+## 本轮更新：访客随机排列与文案 JSON
+
+- 首次访问时间戳与随机值组成 seed，确定性洗牌九格。正式页与 Demo 分别保存 seed，刷新、继续扫码、多标签页保持相同布局；不同访客通常不同，但不保证全局唯一。
+- 布局存储独立于打卡进度。旧版完成记录不清除；逻辑图块 ID 不变，随机的只是显示位置。背面切片按显示位置排列，最终仍拼成完整原图。
+- 新增 `content.json`，集中网页、ARIA、三站与歌曲资料、按钮、提示、详情、结果、Demo、导出 PNG 和文件名文案。正式页与 Demo 加载外部配置，离线版内联同一份配置。
+- 配置请求有超时。文件缺失、无效 JSON 或字段类型错误时回退到页面随包默认文案，并给出提示；不影响已有打卡进度。文案以纯文字处理，不执行 HTML；链接仅接受 HTTPS。
+
+### 保留的逐格显影交互
 
 - 页面名称统一为「艾·思集」。
 - 到站扫码只激活对应三格：图像保持模糊，边框与亮度持续呼吸，并显示「点开显影」。不再扫码自动完成三格。
@@ -45,7 +52,7 @@
 
 `counter/` 提供 Cloudflare Worker + D1 源码，**尚未部署或绑定数据库**。默认 `counterEndpoint` 为空，不请求公共计数服务。部署方法见 `counter/README.md`；本轮未修改或发布后端。
 
-部署后，将正式页 `#content` JSON 的 `counterEndpoint` 设置为自己的 HTTPS `/complete` 地址。浏览器保存匿名 UUID，服务按 UUID 幂等分配编号；ID 不提交。Demo 在读取正式身份之前退出编号逻辑。存储禁用时不提交无法持久保存的身份。
+部署后，将 `content.json` 的 `counterEndpoint` 设置为自己的 HTTPS `/complete` 地址。浏览器保存匿名 UUID，服务按 UUID 幂等分配编号；ID 不提交。Demo 在读取正式身份之前退出编号逻辑。存储禁用时不提交无法持久保存的身份。
 
 编号口径为独立匿名浏览器完成记录，不是实名认证人数或真实到场人数。本项目不是防作弊系统、真正 CAPTCHA、到场鉴权或奖品核销系统。
 
@@ -53,25 +60,54 @@
 
 仓库：https://github.com/snjor-kii/aisijirenjiyanzheng
 
-本轮逐格显影版本已完成本地验收；发布结果以对应提交的 Pages 工作流和实际线上复核为准。以上为项目正式页与独立 Demo 的固定地址。
+本轮随机布局与文案配置由 main 分支的 Pages 工作流发布；请核对对应提交的成功流程和实际线上页面，不以固定入口地址或推送成功代替发布验证。
 
 推送 `main` 自动发布。工作流仅发布正式页、Demo 与前端静态资源，不发布后端、测试或认证材料。发布流程见 [Pages 工作流](https://github.com/snjor-kii/aisijirenjiyanzheng/actions/workflows/pages.yml)。代码推送成功不等于发布成功，必须核对对应提交的工作流及实际线上页面。
+
+## 文案配置方法
+
+配置文件：[线上 content.json](https://snjor-kii.github.io/aisijirenjiyanzheng/content.json)；[仓库编辑入口](https://github.com/snjor-kii/aisijirenjiyanzheng/blob/main/content.json)。交付面板同时提供独立 `content.json`，源码 ZIP 内包含相同文件。
+
+| 配置区 | 作用 |
+| --- | --- |
+| `page` | 页面标题／描述、主标题、指令、按钮、字幕、进度、无障碍提示 |
+| `loading` | 配置加载及默认文案回退提示 |
+| `spots`、`artworkNames`、`artworkTracks`、`albumContext` | 站名、歌词、来源、元素名、歌曲与说明 |
+| `tile`、`detail` | 图块状态、详情、歌词格式与返回按钮 |
+| `idModal`、`rank`、`done` | ID／匿名、编号各状态、结果、失败及重试文案 |
+| `export` | PNG 留念区全部文字、匿名名、下载文件名 |
+| `demo`、`toast` | Demo 控制、模拟反馈与全站提示 |
+| `links`、`counterEndpoint` | 官网／寄语链接，以及可选编号接口 |
+
+修改字符串值即可；例如 `page.name` 改主标题，`page.captionRevealed` 中 `\n` 表示换行，`done.title` 改结果标题，`export.memory`／`export.revealed` 改导出图的两行文字。模板中的 `{name}`、`{left}`、`{count}`、`{opened}`、`{rank}` 等是运行时插值，保留所需占位符即可。所有文字按纯文字展示，不能用 HTML 标签设置格式。
+
+**不要修改** `configVersion`、三站的 `id`（固定 `1`、`2`、`3`），也不要重排／增删 `spots`、`artworkNames`、`artworkTracks` 的数组位置。数组顺序关联逻辑元素，不是访客显示位置。需要调换站点归属或艺术内容时仍需改代码。人物明信片里的题字已在图片中，不属于 JSON 可改文字。
+
+线上直接提交 `content.json` 到 `main`，等待对应 Pages 发布成功后刷新页面；页面以 `no-store` 请求新配置，修改文案不会清空打卡或 seed。已有打开的页面需刷新才加载新配置。Pages 工作流会自动从 JSON 更新网页随包默认文案。已下载的离线文件不会自动更新；在源码目录运行 `python3 build-offline.py --out _offline` 即可重新生成同配置的离线正式页与 Demo，不用改 JS 或 HTML。加 `--refresh-defaults` 可同时更新源码 HTML 的默认文案。
+
+布局 seed 存储键为正式 `aisiji-checkin-v1-layout-v1`、Demo `aisiji-demo-checkin-v1-layout-v1`。存储被禁用时当前页面仍可体验，但关闭／重新访问无法保证顺序和进度继续保留。无需服务端识别用户，不收集或上传访问时间 seed。
 
 ## 修改位置
 
 - `tokens.css`：颜色、间距、模糊强度、呼吸、显影与翻面时长。
 - `style.css`：页面、三段图块状态、详情、同步翻面与 Demo 样式。
-- `artwork.js`：九种 Canvas 动态艺术；本轮未修改。
-- `app.js`：入口、到站／逐格／完成进度、迁移、Demo、弹窗与制图。
-- `counter-client.js`：正式编号及 Demo 保护；本轮未修改。
-- `index.html`、`demo.html`：页面结构与公开内容；`postcard.png`：用户底图。
+- `content.json`：唯一可编辑公开文案源。
+- `build-offline.py`：无依赖构建脚本，从 JSON 更新默认文案并生成离线页面。
+- `content-loader.js`：外部配置加载、字段回退、纯文字与安全链接处理。
+- `layout.js`：首次访问 seed、确定性洗牌与跨标签布局同步。
+- `artwork.js`：九种 Canvas 动态艺术；元素名称已迁入 JSON，绘制内容不变。
+- `app.js`：入口、到站／逐格／完成进度、迁移、逻辑索引与显示位置、Demo、弹窗与制图。
+- `counter-client.js`：等待统一配置加载，保留正式编号及 Demo 保护。
+- `index.html`、`demo.html`：页面结构与随包默认配置；`postcard.png`：用户底图。
 - `.github/workflows/pages.yml`：静态页面发布；`counter/`：可选独立后端。
 
 ## 验证
 
-982 项本地 Chromium 实际浏览器检查通过，无运行时异常；覆盖扫码仅激活、逐格点开与点位完成、详情停留、手动慢翻面、旧进度迁移、非法入口与存储、刷新、多标签页、三站歌词与歌名来源、五楼大日落、独立 Demo 与离线版本、ID／匿名、PNG 下载、移动／桌面和减少动态效果。编号 UI 使用隔离的合成身份测试，不写入生产计数，未重跑未改动的后端测试。
+982 项本地 Chromium 实际浏览器回归检查通过，无运行时异常。随机布局与全量文案配置的新增验收见发布说明；编号 UI 使用隔离合成身份，不写入生产计数。 617 项新增功能实际浏览器验收通过，覆盖访问 seed、刷新／跨标签同步、三站逻辑映射、翻面切片、外部 JSON 文案、错误回退、安全文字、长文案边界和实际交付离线文件。
 
-本轮静态门禁 P0=0、P1=1。唯一提示是 HTML 外壳未静态呈现 loading／empty／error 文案，状态在 `app.js` 交互中呈现；不为消除扫描提示添加无关界面。实际浏览器验收范围与成绩以本节及发布说明为准。
+本轮最终静态门禁 P0=0、P1=4。提示来自静态 HTML 外壳、配置加载器、纯布局／绘图模块及编号客户端的五态关键词扫描；实际配置失败／缺字段回退、存储不可用和交互错误已通过浏览器验收。纯布局和绘图模块没有独立取数列表，不为消除扫描提示添加无关界面。实际浏览器验收范围与成绩以本节及发布说明为准。
+
+导出图文案会在各自留念区自动缩小以避免裁切或相互遮挡；特别长的文案可能变得很小，建议导出标题与页脚仍保持短句。
 
 未在真机 Safari／微信内置浏览器验收，未部署或绑定 Cloudflare D1。线下使用前仍需真机、二维码／NFC、浏览器跳转和核销验收。
 

@@ -2,11 +2,10 @@
   'use strict';
   const palette = getComputedStyle(document.documentElement);
   const P = Object.fromEntries(['black', 'ink', 'green', 'pale', 'moss', 'warm', 'violet', 'terminalSide', 'vacuumDepth', 'moonTrail', 'moonMid', 'cement', 'cementCrack', 'sky', 'skyRays', 'mouthDepth', 'cityShade', 'beastShade', 'buildingSide', 'ground', 'perspectiveLine'].map(key => [key, palette.getPropertyValue('--art-' + key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())).trim()]));
-  const names = ['记忆终端', '私频回声', '真空引力', '月面时间', '水泥断层', '天破窟窿', '城市的嘴', '兽化边界', '折射天际线'];
   const TAU = Math.PI * 2;
   const grains = new Map();
   const seed = n => () => { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; return n / 4294967296; };
-  const fields = names.map((_, i) => {
+  const fields = Array.from({ length: 9 }, (_, i) => {
     const random = seed(2713 + i * 193);
     return Array.from({ length: 164 }, () => ({ x: random(), y: random(), r: random(), p: random() * TAU, z: random() }));
   });
@@ -328,5 +327,5 @@
       }
     } finally { ctx.restore(); }
   }
-  window.AIRArt = { render, names };
+  window.AIRArt = { render };
 })();

@@ -19,10 +19,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Refresh fallback copy from content.json
+        run: python3 build-offline.py --refresh-defaults --out _offline
       - name: Assemble public static files
         run: |
           mkdir _site
-          cp index.html demo.html tokens.css style.css artwork.js counter-client.js app.js postcard.png _site/
+          cp index.html demo.html content.json tokens.css style.css content-loader.js artwork.js layout.js counter-client.js app.js postcard.png _site/
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

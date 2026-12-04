@@ -1,0 +1,266 @@
+{
+  "links": {
+    "home": "https://aircans.top/#journey",
+    "messages": "https://aircans.top/#messages"
+  },
+  "idModal": {
+    "eyebrow": "最后一步",
+    "title": "留下你的 ID",
+    "note": "会以 @ID 的样子印在结果图上",
+    "placeholder": "输入你的 ID",
+    "empty": "还没有填写 ID，也可以选择匿名",
+    "submit": "生成结果图",
+    "anonymous": "匿名生成",
+    "code": "IDENTITY / OPTIONAL",
+    "prefix": "@"
+  },
+  "toast": {
+    "unknownSpot": "没有找到这个应援点",
+    "invalidLink": "打卡链接无效，请使用对应应援点的完整链接。",
+    "saveHint": "如果没有自动下载，长按图片保存",
+    "storageUnavailable": "当前浏览器无法保存进度，本次仍可体验；关闭页面后可能丢失。",
+    "saveFailed": "进度暂未保存；当前页面仍可继续，请先保存完成后的纪念图。",
+    "postcardFailed": "明信片暂未载入，请再次点击验证；九格进度仍保留。",
+    "repeatComplete": "{name}：三格已显影，不会重复打卡。",
+    "arrived": "{name}：请点开呼吸亮起的 {left} 个图块。",
+    "repeatArrived": "{name}：继续点开呼吸亮起的 {left} 个图块。",
+    "missingSpots": "还差 {left} 站，请先到应援点完成验证。",
+    "missingTiles": "还有 {left} 格待显影；先逐一点开呼吸亮起的图块。",
+    "scanFirst": "请先到应援点扫码，再逐一点开本站三格。"
+  },
+  "done": {
+    "code": "ACCESS GRANTED / 09 VERIFIED",
+    "title": "已显影",
+    "loading": "正在生成结果图…",
+    "failed": "纪念图未能生成，浏览器可能不支持图像导出；可以重试，打卡进度不会清空。",
+    "regenerate": "重新生成",
+    "hint": "长按图片或点击保存，将明信片与这次打卡记忆一起留下。",
+    "disclaimer": "编号按匿名浏览器记录统计，不代表实名认证或到场鉴权；纪念图不作为奖品核销凭证。",
+    "imageAlt": "超级电脑明信片完整原图，完成编号、个人ID和验证记录置于独立黑绿留念区",
+    "save": "保存纪念图",
+    "goMessage": "去写下寄语",
+    "retryRank": "重试领取编号",
+    "editId": "修改 ID / 匿名"
+  },
+  "spots": [
+    {
+      "id": "1",
+      "name": "记忆终端",
+      "line": "我的所有灵感都源于自我竞争",
+      "lyricSource": {
+        "title": "超级电脑",
+        "url": "https://www.kugou.com/mixsong/dnply1c3.html"
+      },
+      "place": "电脑的微光、水泥的断层与折射的天际线，在这里连接。向内保存自己，向外寻找出口。"
+    },
+    {
+      "id": "2",
+      "name": "私频破空",
+      "line": "把这一张放给小时候 用时空对讲机",
+      "lyricSource": {
+        "title": "时空对讲机",
+        "url": "https://www.kugou.com/mixsong/dnplxtba.html"
+      },
+      "place": "时空对讲机接通私人的回声，天空裂开一道出口。穿过城市的嘴脸，保留不被噪声改写的声音。"
+    },
+    {
+      "id": "3",
+      "name": "月面回响",
+      "line": "那我求你鼓起勇气 和我站在一起",
+      "lyricSource": {
+        "title": "月亮",
+        "url": "https://www.kugou.com/mixsong/dnplxyff.html"
+      },
+      "place": "真空让喧嚣退场，月亮收留未说完的时间。让兽化的力量成为边界，把沉默变成不退让的回响。"
+    }
+  ],
+  "counterEndpoint": "",
+  "artworkTracks": [
+    {
+      "order": "02",
+      "title": "超级电脑",
+      "english": "Super AI",
+      "chapter": "幻土篇"
+    },
+    {
+      "order": "05",
+      "title": "时空对讲机",
+      "english": "Space-time walkie-talkie",
+      "chapter": "幻土篇"
+    },
+    {
+      "order": "21",
+      "title": "真空地带",
+      "english": "Vacuum zone",
+      "chapter": "净土篇"
+    },
+    {
+      "order": "12",
+      "title": "月亮",
+      "english": "Moon",
+      "chapter": "远土篇",
+      "note": "部分段落十年前写下，十年后补完结尾；把这格作为一个时间容器。"
+    },
+    {
+      "order": "09",
+      "title": "水泥墙",
+      "english": "The Wall",
+      "chapter": "远土篇",
+      "feat": "崔健"
+    },
+    {
+      "order": "10",
+      "title": "天破了个窟窿",
+      "english": "Sky broken",
+      "chapter": "远土篇"
+    },
+    {
+      "order": "17",
+      "title": "城市的嘴脸",
+      "english": "City's faces",
+      "chapter": "远土篇",
+      "feat": "GALI"
+    },
+    {
+      "order": "04",
+      "title": "耶",
+      "english": "Yeah",
+      "chapter": "幻土篇",
+      "feat": "王以太",
+      "note": "「兽化」是这首歌里的歌词意象，不是歌名：一键兽化，以音乐的暴力抵抗现实的暴力。"
+    },
+    {
+      "order": "19",
+      "title": "天际线",
+      "english": "Skyline",
+      "chapter": "净土篇",
+      "feat": "A-Lin 黄丽玲"
+    }
+  ],
+  "albumContext": {
+    "source": "歌名、曲序、合作艺人与创作背景依据用户提供的曲目目录和访谈说明。",
+    "lens": "凹／向内、凸／向外是创作心态的解读视角，不是专辑官方分篇。",
+    "sections": "官方分篇：幻土篇 01–07、远土篇 08–17、净土篇 18–23，后记 24。"
+  },
+  "configVersion": 1,
+  "page": {
+    "title": "艾·思集 · 超级电脑 / AIR",
+    "demoTitle": "艾·思集 · 手动打卡 Demo / AIR",
+    "description": "艾·思集 · 超级电脑。九个动态记忆图块，三站打卡，一起翻面。",
+    "mainLabel": "艾·思集超级电脑九宫格打卡体验",
+    "boardLabel": "九宫格验证",
+    "verificationLabel": "人机验证",
+    "instructionPrefix": "请打卡包含",
+    "headingBefore": "【",
+    "name": "艾·思集",
+    "headingAfter": "】",
+    "headingSuffix": "的所有图块。",
+    "instructionNote": "扫码亮起三格，逐一点开显影。九格完成后，点击验证。",
+    "gridLabel": "九宫格：到站扫码亮起三格，逐一点开显影完成打卡",
+    "postcardAlt": "超级电脑明信片：用户提供的艾热人物插画完整原图",
+    "captionIdle": "内向的记忆 / 外向的冲撞",
+    "captionReady": "点开呼吸亮起的图块",
+    "captionRevealed": "记忆\n已显影",
+    "visualCount": "{count}—09",
+    "visualVerified": "09—VERIFIED",
+    "back": "翻回",
+    "verify": "验证",
+    "verifyBusy": "验证中",
+    "flipBusy": "翻面中",
+    "save": "保存留念",
+    "progress": "{count} / 9",
+    "homeText": "AIR",
+    "homeLabel": "艾热 AIR 网站",
+    "close": "关闭",
+    "statusBusy": "正在验证，请稍候",
+    "statusRevealed": "已显影，可保存明信片",
+    "statusComplete": "九格已显影，请点击验证翻面",
+    "statusProgress": "已到站 {arrivals} 站，已完成 {spots} 站，已显影 {tiles} 格；逐一点开呼吸亮起的图块"
+  },
+  "loading": {
+    "initial": "正在载入记忆…",
+    "fallback": "文案配置暂未载入，已使用默认文案；可刷新重试，打卡进度仍保留。",
+    "partial": "部分文案配置无效，已使用对应默认文案；请检查 content.json 后刷新。"
+  },
+  "artworkNames": [
+    "记忆终端",
+    "私频回声",
+    "真空引力",
+    "月面时间",
+    "水泥断层",
+    "天破窟窿",
+    "城市的嘴",
+    "兽化边界",
+    "折射天际线"
+  ],
+  "tile": {
+    "ready": "点开显影",
+    "done": "已显影",
+    "songLabel": "，曲序 {order}《{title}》",
+    "aria": "图块 {position}，{motif}{song}，对应{name}，{state}",
+    "stateDone": "已显影，点击重看",
+    "stateReady": "已到站，点击显影",
+    "stateLocked": "未到站，点击查看扫码提示"
+  },
+  "detail": {
+    "songEyebrow": "曲序 {order} · {chapter}",
+    "songTitle": "《{title}》",
+    "feat": "feat. {name}",
+    "lyricCredit": "艾热 AIR《{title}》",
+    "lyricQuote": "“{line}”",
+    "creditPrefix": "— ",
+    "code": "MODULE_{index} / {state}",
+    "codeDone": "REVEALED",
+    "codeLocked": "AWAITING",
+    "eyebrowDone": "MEMORY REVEALED",
+    "eyebrowLocked": "OFFLINE CONNECTION",
+    "completeNote": "这一站三格已显影，点位打卡完成。",
+    "partialNote": "本点位已显影 {opened} / 3。回到九宫格，逐一点开剩余 {left} 个呼吸亮起的图块。",
+    "lockedNote": "请到对应应援点，扫码或碰 NFC 激活本站三格，再逐一点开显影。",
+    "allReadyNote": "九格已就绪。回到九宫格后，手动点击验证。",
+    "back": "回到九宫格"
+  },
+  "rank": {
+    "demo": "DEMO · 演示完成，不领取正式编号",
+    "ready": "你是第 {rank} 位完成人机验证的人",
+    "pending": "正在领取完成编号…",
+    "unconfigured": "编号服务未接入 · 验证记录已保存",
+    "storage": "当前浏览器无法保存编号，验证记录仍可留念",
+    "offline": "当前离线，暂未取得编号；可先保存无编号纪念图",
+    "error": "暂未取得编号；可重试，九格进度不会清空",
+    "idle": "完成编号尚未领取"
+  },
+  "export": {
+    "filename": "超级电脑-热爱验证-纪念图.png",
+    "eyebrow": "VERIFICATION COMPLETE",
+    "rankIntro": "你是",
+    "rankPrefix": "第",
+    "rankUnit": "位",
+    "rankSuffix": "完成人机验证的人",
+    "memory": "记忆",
+    "revealed": "已显影",
+    "identity": "@{name}",
+    "anonymous": "匿名热气球",
+    "progress": "03 CHECK-INS / 09 TILES",
+    "demo": "DEMO / 不计入正式编号",
+    "numbered": "编号按匿名记录统计",
+    "unnumbered": "完成编号未取得",
+    "footer": "SUPER AI / MEMORY MEMENTO"
+  },
+  "demo": {
+    "title": "DEMO / 独立打卡控制",
+    "note": "模拟扫码只激活本站三格；逐一点开呼吸图块后才完成打卡。可撤销本站或模拟失败。演示进度与 ID 独立保存，不领取正式编号。",
+    "initial": "选择一站模拟扫码，再逐一点开三格；九格完成后点击验证。",
+    "stationLabel": "{index} / {name}",
+    "success": "模拟扫码成功",
+    "clear": "未打卡",
+    "fail": "模拟失败",
+    "arrivedFeedback": "{name}：已模拟到站扫码，逐一点开三格后才完成打卡。",
+    "failFeedback": "{name}：模拟打卡失败，进度保持不变，可再次尝试。",
+    "failToast": "模拟打卡失败，未增加进度。",
+    "clearFeedback": "{name}：已恢复未打卡，对应三格重新朦胧。",
+    "stateDone": "打卡完成 · 3 格已显影",
+    "statePartial": "已到站 · {opened} / 3 格已显影",
+    "stateLocked": "未到站 · 3 格待激活"
+  }
+}
