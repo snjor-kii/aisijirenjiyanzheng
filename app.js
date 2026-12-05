@@ -337,7 +337,7 @@
     const ordinal = DEMO ? '' : MEMORY.ordinal(rank);
     return {
       eyebrow: copy('export.eyebrow'),
-      identity: state.name ? copy('export.identity', { name: state.name }) : copy('export.anonymous'),
+      identity: state.name === null ? '' : state.name ? copy('export.identity', { name: state.name }) : copy('export.anonymous'),
       completion: ordinal ? copy('export.completion', { ordinal }) : copy('export.unnumbered'),
       timeLabel: copy(first && state.verifiedAt ? 'export.timeLabel' : 'export.timeMissing'),
       timeCode: (first?.hhmm || '----') + (state.verifiedAt?.hhmm || '----')
