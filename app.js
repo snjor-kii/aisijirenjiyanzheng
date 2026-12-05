@@ -196,7 +196,9 @@
       button.classList.toggle('is-done', checked); button.classList.toggle('is-ready', ready); button.disabled = busy || state.revealed;
       const track = TRACKS[index];
       button.querySelector('.song-tag').hidden = !checked;
-      button.querySelector('.tile-state').textContent = ready ? copy('tile.ready') : checked ? copy('tile.done') : '';
+      const indicator = button.querySelector('.tile-state');
+      indicator.textContent = ready ? copy('tile.ready') : '';
+      indicator.hidden = !ready;
       const song = checked ? copy('tile.songLabel', track) : '';
       button.setAttribute('aria-label', copy('tile.aria', { position: position + 1, motif: MOTIFS[index], song, name: owner(index).name, state: copy(checked ? 'tile.stateDone' : ready ? 'tile.stateReady' : 'tile.stateLocked') }));
       button.tabIndex = state.revealed ? -1 : 0;
