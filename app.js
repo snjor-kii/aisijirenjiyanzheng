@@ -206,11 +206,15 @@
   function lyricQuote(spot) {
     return `<p class="lyric">${esc(copy('detail.lyricQuote', spot))}</p><p class="lyric-credit">${esc(copy('detail.creditPrefix'))}${lyricCredit(spot)}</p>`;
   }
+  function songLyrics(index) {
+    const track = TRACKS[index];
+    return `<p class="lyric song-lyric">${esc(track.lyrics)}</p><p class="lyric-credit">${esc(copy('detail.creditPrefix'))}${esc(copy('detail.lyricCredit', track))}</p>`;
+  }
   function details(spot, index = GROUPS[SPOTS.indexOf(spot)][0], fresh = false) {
     if (busy) return;
     const checked = opened(index), left = remaining(spot).length;
     const note = copy(done(spot.id) ? 'detail.completeNote' : arrived(spot.id) ? 'detail.partialNote' : 'detail.lockedNote', { opened: 3 - left, left });
-    openModal(copy('detail.code', { index: pad(index + 1), state: copy(checked ? 'detail.codeDone' : 'detail.codeLocked') }), `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">${esc(copy(checked ? 'detail.eyebrowDone' : 'detail.eyebrowLocked'))}</div><h2 id="modalTitle">${esc(spot.name)}</h2>${checked ? songDetails(index) : ''}${lyricQuote(spot)}<p class="small-note">${esc(note)}${state.spots.length === 3 ? '<br>' + esc(copy('detail.allReadyNote')) : ''}</p><button type="button" class="button" id="detailAction">${esc(copy('detail.back'))}</button></section>`);
+    openModal(copy('detail.code', { index: pad(index + 1), state: copy(checked ? 'detail.codeDone' : 'detail.codeLocked') }), `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">${esc(copy(checked ? 'detail.eyebrowDone' : 'detail.eyebrowLocked'))}</div><h2 id="modalTitle">${esc(spot.name)}</h2>${checked ? songDetails(index) + songLyrics(index) : lyricQuote(spot)}<p class="small-note">${esc(note)}${state.spots.length === 3 ? '<br>' + esc(copy('detail.allReadyNote')) : ''}</p><button type="button" class="button" id="detailAction">${esc(copy('detail.back'))}</button></section>`);
     modalArt(index, checked);
     if (fresh) $('#modalBody .modal-art').classList.add('is-opening');
     $('#detailAction').onclick = closeModal;

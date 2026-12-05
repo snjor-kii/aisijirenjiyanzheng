@@ -80,46 +80,53 @@
       "order": "02",
       "title": "超级电脑",
       "english": "Super AI",
-      "chapter": "幻土篇"
+      "chapter": "幻土篇",
+      "lyrics": "这一张 是裸体的 暴露的\n随便你消不消费\n超级电脑 是 你我本身\n不便宜但也不高贵"
     },
     {
       "order": "05",
       "title": "时空对讲机",
       "english": "Space-time walkie-talkie",
-      "chapter": "幻土篇"
+      "chapter": "幻土篇",
+      "lyrics": "若我像戈壁里的井快要枯竭\n难以启齿我不愿承认枯竭"
     },
     {
       "order": "21",
       "title": "真空地带",
       "english": "Vacuum zone",
-      "chapter": "净土篇"
+      "chapter": "净土篇",
+      "lyrics": "如果文字可以概括这个世界\n那么出生 经历 死去三个词就足够"
     },
     {
       "order": "12",
       "title": "月亮",
       "english": "Moon",
       "chapter": "远土篇",
-      "note": "部分段落十年前写下，十年后补完结尾；把这格作为一个时间容器。"
+      "note": "部分段落十年前写下，十年后补完结尾；把这格作为一个时间容器。",
+      "lyrics": "曾经月亮也还是那么美\n不像现在夜变得那么黑\n我不愿时光被这样荒废\n人们能站直而不是装睡"
     },
     {
       "order": "09",
       "title": "水泥墙",
       "english": "The Wall",
       "chapter": "远土篇",
-      "feat": "崔健"
+      "feat": "崔健",
+      "lyrics": "我有很多话藏在心里一直想对你讲\n它们来它们走点着头挥着手\n对这围城砌的水泥墙"
     },
     {
       "order": "10",
       "title": "天破了个窟窿",
       "english": "Sky broken",
-      "chapter": "远土篇"
+      "chapter": "远土篇",
+      "lyrics": "漫天是迁徙的候鸟飞\n谁会在意孔雀的痛"
     },
     {
       "order": "17",
       "title": "城市的嘴脸",
       "english": "City's faces",
       "chapter": "远土篇",
-      "feat": "GALI"
+      "feat": "GALI",
+      "lyrics": "城市的土\n没有嘴脸\n它不会说话\n不会引你绕开危险"
     },
     {
       "order": "04",
@@ -127,14 +134,16 @@
       "english": "Yeah",
       "chapter": "幻土篇",
       "feat": "王以太",
-      "note": "「兽化」是这首歌里的歌词意象，不是歌名：一键兽化，以音乐的暴力抵抗现实的暴力。"
+      "note": "「兽化」是这首歌里的歌词意象，不是歌名：一键兽化，以音乐的暴力抵抗现实的暴力。",
+      "lyrics": "通关所有设定技术\n传递你读不懂魔力的意识\n掀翻空洞、丢失逻辑的句子"
     },
     {
       "order": "19",
       "title": "天际线",
       "english": "Skyline",
       "chapter": "净土篇",
-      "feat": "A-Lin 黄丽玲"
+      "feat": "A-Lin 黄丽玲",
+      "lyrics": "多少夜我再次点燃曙光\n黑暗无法阻挡\n划开天际线\n没人拥有这份赐予我的能量\n就算一直在改变"
     }
   ],
   "albumContext": {
