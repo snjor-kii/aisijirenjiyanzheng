@@ -6,13 +6,13 @@
   "idModal": {
     "eyebrow": "最后一步",
     "title": "留下你的 ID",
-    "note": "会以 @ID 的样子印在结果图上",
+    "note": "ID 会印在原图下方的科技铭牌上，也可以匿名留念。",
     "placeholder": "输入你的 ID",
     "empty": "还没有填写 ID，也可以选择匿名",
     "submit": "生成结果图",
     "anonymous": "匿名生成",
     "code": "IDENTITY / OPTIONAL",
-    "prefix": "@"
+    "prefix": "ID :"
   },
   "toast": {
     "unknownSpot": "没有找到这个应援点",
@@ -36,7 +36,7 @@
     "regenerate": "重新生成",
     "hint": "长按图片或点击保存，将明信片与这次打卡记忆一起留下。",
     "disclaimer": "编号按匿名浏览器记录统计，不代表实名认证或到场鉴权；纪念图不作为奖品核销凭证。",
-    "imageAlt": "超级电脑明信片完整原图，完成编号、个人ID和验证记录置于独立黑绿留念区",
+    "imageAlt": "超级电脑完整人物原图，科技铭牌显示个人ID或匿名、真实完成序数或未编号状态，以及首站和验证时间编码",
     "save": "保存纪念图",
     "goMessage": "去写下寄语",
     "retryRank": "重试领取编号",
@@ -81,21 +81,24 @@
       "title": "超级电脑",
       "english": "Super AI",
       "chapter": "幻土篇",
-      "lyrics": "这一张 是裸体的 暴露的\n随便你消不消费\n超级电脑 是 你我本身\n不便宜但也不高贵"
+      "lyrics": "这一张 是裸体的 暴露的\n随便你消不消费\n超级电脑 是 你我本身\n不便宜但也不高贵",
+      "performers": "艾热 AIR"
     },
     {
       "order": "05",
       "title": "时空对讲机",
       "english": "Space-time walkie-talkie",
       "chapter": "幻土篇",
-      "lyrics": "若我像戈壁里的井快要枯竭\n难以启齿我不愿承认枯竭"
+      "lyrics": "若我像戈壁里的井快要枯竭\n难以启齿我不愿承认枯竭",
+      "performers": "艾热 AIR"
     },
     {
       "order": "21",
       "title": "真空地带",
       "english": "Vacuum zone",
       "chapter": "净土篇",
-      "lyrics": "如果文字可以概括这个世界\n那么出生 经历 死去三个词就足够"
+      "lyrics": "如果文字可以概括这个世界\n那么出生 经历 死去三个词就足够",
+      "performers": "艾热 AIR"
     },
     {
       "order": "12",
@@ -103,7 +106,8 @@
       "english": "Moon",
       "chapter": "远土篇",
       "note": "部分段落十年前写下，十年后补完结尾；把这格作为一个时间容器。",
-      "lyrics": "曾经月亮也还是那么美\n不像现在夜变得那么黑\n我不愿时光被这样荒废\n人们能站直而不是装睡"
+      "lyrics": "曾经月亮也还是那么美\n不像现在夜变得那么黑\n我不愿时光被这样荒废\n人们能站直而不是装睡",
+      "performers": "艾热 AIR"
     },
     {
       "order": "09",
@@ -111,14 +115,16 @@
       "english": "The Wall",
       "chapter": "远土篇",
       "feat": "崔健",
-      "lyrics": "我有很多话藏在心里一直想对你讲\n它们来它们走点着头挥着手\n对这围城砌的水泥墙"
+      "lyrics": "我有很多话藏在心里一直想对你讲\n它们来它们走点着头挥着手\n对这围城砌的水泥墙",
+      "performers": "艾热 AIR × 崔健"
     },
     {
       "order": "10",
       "title": "天破了个窟窿",
       "english": "Sky broken",
       "chapter": "远土篇",
-      "lyrics": "漫天是迁徙的候鸟飞\n谁会在意孔雀的痛"
+      "lyrics": "漫天是迁徙的候鸟飞\n谁会在意孔雀的痛",
+      "performers": "艾热 AIR"
     },
     {
       "order": "17",
@@ -126,7 +132,8 @@
       "english": "City's faces",
       "chapter": "远土篇",
       "feat": "GALI",
-      "lyrics": "城市的土\n没有嘴脸\n它不会说话\n不会引你绕开危险"
+      "lyrics": "城市的土\n没有嘴脸\n它不会说话\n不会引你绕开危险",
+      "performers": "艾热 AIR × GALI"
     },
     {
       "order": "04",
@@ -135,7 +142,8 @@
       "chapter": "幻土篇",
       "feat": "王以太",
       "note": "「兽化」是这首歌里的歌词意象，不是歌名：一键兽化，以音乐的暴力抵抗现实的暴力。",
-      "lyrics": "通关所有设定技术\n传递你读不懂魔力的意识\n掀翻空洞、丢失逻辑的句子"
+      "lyrics": "通关所有设定技术\n传递你读不懂魔力的意识\n掀翻空洞、丢失逻辑的句子",
+      "performers": "艾热 AIR × 王以太"
     },
     {
       "order": "19",
@@ -143,7 +151,8 @@
       "english": "Skyline",
       "chapter": "净土篇",
       "feat": "A-Lin 黄丽玲",
-      "lyrics": "多少夜我再次点燃曙光\n黑暗无法阻挡\n划开天际线\n没人拥有这份赐予我的能量\n就算一直在改变"
+      "lyrics": "多少夜我再次点燃曙光\n黑暗无法阻挡\n划开天际线\n没人拥有这份赐予我的能量\n就算一直在改变",
+      "performers": "艾热 AIR × A-Lin 黄丽玲"
     }
   ],
   "albumContext": {
@@ -227,7 +236,9 @@
     "partialNote": "本点位已显影 {opened} / 3。回到九宫格，逐一点开剩余 {left} 个呼吸亮起的图块。",
     "lockedNote": "请到对应应援点，扫码或碰 NFC 激活本站三格，再逐一点开显影。",
     "allReadyNote": "九格已就绪。回到九宫格后，手动点击验证。",
-    "back": "回到九宫格"
+    "back": "回到九宫格",
+    "headerTitle": "{title}",
+    "closeGlyph": "×"
   },
   "rank": {
     "demo": "DEMO · 演示完成，不领取正式编号",
@@ -242,19 +253,12 @@
   "export": {
     "filename": "超级电脑-热爱验证-纪念图.png",
     "eyebrow": "VERIFICATION COMPLETE",
-    "rankIntro": "你是",
-    "rankPrefix": "第",
-    "rankUnit": "位",
-    "rankSuffix": "完成人机验证的人",
-    "memory": "记忆",
-    "revealed": "已显影",
-    "identity": "@{name}",
-    "anonymous": "匿名热气球",
-    "progress": "03 CHECK-INS / 09 TILES",
-    "demo": "DEMO / 不计入正式编号",
-    "numbered": "编号按匿名记录统计",
-    "unnumbered": "完成编号未取得",
-    "footer": "SUPER AI / MEMORY MEMENTO"
+    "identity": "ID : {name}",
+    "anonymous": "匿名：",
+    "completion": "{ordinal} 已完成人机验证",
+    "unnumbered": "已完成人机验证 · 未编号",
+    "timeLabel": "TIME CODE",
+    "timeMissing": "TIME CODE / 记录不全"
   },
   "demo": {
     "title": "DEMO / 独立打卡控制",

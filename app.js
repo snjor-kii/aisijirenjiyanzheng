@@ -10,25 +10,34 @@
   const DEMO = document.body.dataset.demo === 'true';
   const STORE = DEMO ? 'aisiji-demo-checkin-v1' : 'aisiji-checkin-v1';
   const COUNTER = window.AIRCounter;
-  const COLOR = Object.fromEntries(['black', 'surface', 'surface-raised', 'green', 'green-deep', 'text', 'muted', 'line', 'white'].map(key => [key, getComputedStyle(document.documentElement).getPropertyValue('--' + key).trim()]));
+  const MEMORY = window.AIRMemento;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const pad = n => String(n).padStart(2, '0');
   const wait = ms => new Promise(resolve => setTimeout(resolve, reducedMotion.matches ? 0 : ms));
-  let state = { schema: 2, arrivals: [], opened: [], spots: [], name: null, revealed: false }, busy = false, storageAvailable = true, resultUrl = '', toastTimer, returnFocus = null, resultGeneration = 0;
+  let state = { schema: 3, arrivals: [], arrivalTimes: {}, verifiedAt: null, opened: [], spots: [], name: null, revealed: false }, busy = false, storageAvailable = true, resultUrl = '', toastTimer, returnFocus = null, resultGeneration = 0;
   function normalize(saved) {
     const ids = values => [...new Set(Array.isArray(values) ? values.filter(id => SPOTS.some(s => s.id === id)) : [])];
-    const arrivals = ids(saved?.schema === 2 ? saved.arrivals : saved?.spots);
-    const candidates = saved?.schema === 2 ? saved.opened : arrivals.flatMap(id => GROUPS[SPOTS.findIndex(s => s.id === id)]);
+    const arrivals = ids([2, 3].includes(saved?.schema) ? saved.arrivals : saved?.spots);
+    const candidates = [2, 3].includes(saved?.schema) ? saved.opened : arrivals.flatMap(id => GROUPS[SPOTS.findIndex(s => s.id === id)]);
     const opened = [...new Set(Array.isArray(candidates) ? candidates.filter(index => Number.isInteger(index) && index >= 0 && index < 9 && arrivals.includes(SPOTS[GROUPS.findIndex(group => group.includes(index))].id)) : [])];
     const spots = SPOTS.filter((spot, i) => arrivals.includes(spot.id) && GROUPS[i].every(index => opened.includes(index))).map(spot => spot.id);
-    return { schema: 2, arrivals, opened, spots, name: typeof saved?.name === 'string' ? [...saved.name].slice(0, 16).join('') : null, revealed: saved?.revealed === true && spots.length === 3 };
+    // A missing old arrival time remains unknown; a later scan must not invent it.
+    const arrivalTimes = Object.fromEntries(arrivals.map(id => [id, MEMORY.normalizeTime(saved?.arrivalTimes?.[id])]));
+    const verifiedAt = spots.length === 3 ? MEMORY.normalizeTime(saved?.verifiedAt) : null;
+    return { schema: 3, arrivals, arrivalTimes, verifiedAt, opened, spots, name: typeof saved?.name === 'string' ? [...saved.name].slice(0, 16).join('') : null, revealed: saved?.revealed === true && spots.length === 3 };
   }
   function mergeProgress() {
     if (!storageAvailable) return;
     try {
       const latest = normalize(JSON.parse(localStorage.getItem(STORE) || 'null'));
-      state = normalize({ ...state, arrivals: [...state.arrivals, ...latest.arrivals], opened: [...state.opened, ...latest.opened] });
+      const arrivals = [...new Set([...state.arrivals, ...latest.arrivals])];
+      const arrivalTimes = Object.fromEntries(arrivals.map(id => {
+        const local = state.arrivals.includes(id), remote = latest.arrivals.includes(id);
+        const a = state.arrivalTimes[id], b = latest.arrivalTimes[id];
+        return [id, (local && !a) || (remote && !b) ? null : MEMORY.earlier(a, b)];
+      }));
+      state = normalize({ ...state, arrivals, arrivalTimes, verifiedAt: MEMORY.earlier(state.verifiedAt, latest.verifiedAt), opened: [...state.opened, ...latest.opened] });
     } catch { /* The current page can continue without persistent storage. */ }
   }
   function toast(text) {
@@ -64,8 +73,8 @@
   // Artwork is separate from check-in state; one capped loop drives all nine tiles.
   let frame = 0, lastFrame = 0, artTime = 0, pageActive = true, boardVisible = true;
   const artCanvases = [];
-  function motif(ctx, index, x, y, size, verified = false) {
-    ctx.save(); ctx.translate(x, y); window.AIRArt.render(ctx, index, size, 0, verified); ctx.restore();
+  function motif(ctx, index, x, y, size, verified = false, height = size) {
+    ctx.save(); ctx.translate(x, y); window.AIRArt.render(ctx, index, size, 0, verified, height); ctx.restore();
   }
   function paintArtwork() {
     artCanvases.forEach(({ canvas, ctx, index }) => {
@@ -102,9 +111,13 @@
   }
   async function reveal() {
     if (busy || state.spots.length !== 3 || state.revealed) return;
+    const clickedAt = MEMORY.captureTime();
+    mergeProgress();
     busy = true; render();
     try {
       await ensurePostcard();
+      if (!state.verifiedAt) state.verifiedAt = clickedAt;
+      resultUrl = ''; save();
       COUNTER.request();
       $('#board').classList.add('is-flipping'); render();
       await wait(duration('--flip-duration'));
@@ -125,7 +138,7 @@
   }
   function songDetails(index) {
     const track = TRACKS[index];
-    return `<div class="song-detail"><div class="modal-eyebrow">${esc(copy('detail.songEyebrow', track))}</div><h3>${esc(copy('detail.songTitle', track))}</h3><p class="song-credit">${esc(track.english)}${track.feat ? `<br>${esc(copy('detail.feat', { name: track.feat }))}` : ''}</p>${track.note ? `<p class="song-context">${esc(track.note)}</p>` : ''}</div>`;
+    return `<div class="song-header"><span class="song-order">${esc(track.order)}</span><h2 id="modalTitle">${esc(copy('detail.headerTitle', track))}</h2></div><p class="song-performers">${esc(track.performers)}</p>`;
   }
   function build() {
     $('#grid').innerHTML = layout.order.map(i => `<button type="button" class="tile" data-tile="${i}" ><span class="tile-inner"><span class="tile-front"><canvas aria-hidden="true"></canvas>${songTag(i)}<span class="tile-state" aria-hidden="true"></span></span><span class="tile-back" aria-hidden="true"></span></span></button>`).join('');
@@ -181,15 +194,20 @@
     if (DEMO) renderDemo();
     $('#systemStatus').textContent = copy(busy ? 'page.statusBusy' : state.revealed ? 'page.statusRevealed' : count === 3 ? 'page.statusComplete' : 'page.statusProgress', { arrivals: state.arrivals.length, spots: count, tiles });
   }
-  function openModal(code, content) {
+  function openModal(code, content, songIndex = null) {
     if ($('#modal').open) $('#modal').close();
     returnFocus = document.activeElement;
-    $('#modalCode').textContent = code;
+    const song = Number.isInteger(songIndex);
+    $('#modal').classList.toggle('song-modal', song);
+    $('#closeModal').textContent = copy(song ? 'detail.closeGlyph' : 'page.close');
+    $('#closeModal').setAttribute('aria-label', copy('page.close'));
+    if (song) $('#modalCode').innerHTML = songDetails(songIndex);
+    else $('#modalCode').textContent = code;
     $('#modalBody').innerHTML = content;
     $('#modal').showModal(); syncAnimation();
     // Native dialog contains Tab focus and makes the rest of the page inert.
     const first = $('#modalBody').querySelector('input, button, a');
-    if (first) first.focus({ preventScroll: true });
+    (first || $('#closeModal')).focus({ preventScroll: true });
   }
   function closeModal() { resultGeneration++; $('#modal').close(); }
   $('#closeModal').addEventListener('click', closeModal);
@@ -198,7 +216,11 @@
   $('#modal').addEventListener('close', () => { if ($('#modal').open) return; if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true }); syncAnimation(); });
   function modalArt(index, verified = true) {
     const canvas = $('#modalBody .modal-art');
-    if (canvas) { canvas.classList.toggle('is-locked', !verified); canvas.width = canvas.height = 640; motif(canvas.getContext('2d'), index, 0, 0, canvas.width, verified); }
+    if (canvas) {
+      canvas.classList.toggle('is-locked', !verified);
+      canvas.width = 640; canvas.height = verified && index === 8 ? 540 : 640;
+      motif(canvas.getContext('2d'), index, 0, 0, canvas.width, verified, canvas.height);
+    }
   }
   function lyricCredit(spot) {
     return `<a href="${esc(safeUrl(spot.lyricSource.url))}" target="_blank" rel="noopener noreferrer">${esc(copy('detail.lyricCredit', spot.lyricSource))}</a>`;
@@ -208,16 +230,18 @@
   }
   function songLyrics(index) {
     const track = TRACKS[index];
-    return `<p class="lyric song-lyric">${esc(track.lyrics)}</p><p class="lyric-credit">${esc(copy('detail.creditPrefix'))}${esc(copy('detail.lyricCredit', track))}</p>`;
+    return `<p class="lyric song-lyric">${esc(track.lyrics)}</p>`;
   }
   function details(spot, index = GROUPS[SPOTS.indexOf(spot)][0], fresh = false) {
     if (busy) return;
-    const checked = opened(index), left = remaining(spot).length;
-    const note = copy(done(spot.id) ? 'detail.completeNote' : arrived(spot.id) ? 'detail.partialNote' : 'detail.lockedNote', { opened: 3 - left, left });
-    openModal(copy('detail.code', { index: pad(index + 1), state: copy(checked ? 'detail.codeDone' : 'detail.codeLocked') }), `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">${esc(copy(checked ? 'detail.eyebrowDone' : 'detail.eyebrowLocked'))}</div><h2 id="modalTitle">${esc(spot.name)}</h2>${checked ? songDetails(index) + songLyrics(index) : lyricQuote(spot)}<p class="small-note">${esc(note)}${state.spots.length === 3 ? '<br>' + esc(copy('detail.allReadyNote')) : ''}</p><button type="button" class="button" id="detailAction">${esc(copy('detail.back'))}</button></section>`);
+    const checked = opened(index);
+    if (checked) {
+      openModal('', `<section class="song-card${index === 8 ? ' skyline-card' : ''}"><canvas class="modal-art" aria-hidden="true"></canvas>${songLyrics(index)}</section>`, index);
+    } else {
+      openModal(copy('detail.code', { index: pad(index + 1), state: copy('detail.codeLocked') }), `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">${esc(copy('detail.eyebrowLocked'))}</div><h2 id="modalTitle">${esc(spot.name)}</h2>${lyricQuote(spot)}<p class="small-note">${esc(copy('detail.lockedNote'))}</p></section>`);
+    }
     modalArt(index, checked);
     if (fresh) $('#modalBody .modal-art').classList.add('is-opening');
-    $('#detailAction').onclick = closeModal;
   }
   function openTile(index) {
     if (busy || state.revealed) return;
@@ -234,7 +258,9 @@
     if (busy) return;
     mergeProgress();
     const repeat = arrived(id);
-    if (!repeat) state.arrivals.push(id);
+    if (!repeat) {
+      state.arrivals.push(id); state.arrivalTimes[id] = MEMORY.captureTime(); resultUrl = '';
+    }
     state = normalize(state); save(); render();
     if (innerWidth <= 700 && !state.revealed) $('#board').scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'center' });
     toast(copy(done(id) ? 'toast.repeatComplete' : repeat ? 'toast.repeatArrived' : 'toast.arrived', { name: spot.name, left: remaining(spot).length }));
@@ -267,48 +293,19 @@
     if (document.fonts?.ready) await document.fonts.ready;
     const image = await ensurePostcard();
     const rank = await COUNTER.request();
-    const c = document.createElement('canvas'), footer = 400;
-    c.width = image.naturalWidth; c.height = image.naturalHeight + footer;
-    const ctx = c.getContext('2d'), top = image.naturalHeight, left = 64, right = c.width - 64;
+    const c = document.createElement('canvas');
+    c.width = image.naturalWidth; c.height = image.naturalHeight;
+    const ctx = c.getContext('2d');
     if (!ctx) throw Error('Canvas unavailable');
-    ctx.fillStyle = COLOR.white; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(image, 0, 0);
-    // A separate typographic strip protects the portrait and the supplied calligraphy.
-    ctx.fillStyle = COLOR.black; ctx.fillRect(0, top, c.width, footer);
-    const fitFont = (value, size, family, maxWidth, style = '') => {
-      ctx.font = `${style} ${size}px ${family}`;
-      const width = ctx.measureText(value).width;
-      if (width > maxWidth) ctx.font = `${style} ${size * maxWidth / width * .999}px ${family}`;
-      return ctx.measureText(value).width;
-    };
-    const text = (value, x, y, size, color = COLOR.text, family = 'PingFang SC, Microsoft YaHei, sans-serif', maxWidth = right - left) => {
-      ctx.fillStyle = color;
-      const width = fitFont(value, size, family, maxWidth);
-      ctx.fillText(value, x, top + y);
-      return width;
-    };
-    const mainWidth = (right - left) * .58, sideWidth = right - left - mainWidth - 48;
-    text(copy('export.eyebrow'), left, 42, 18, COLOR.muted, 'Consolas, monospace');
-    if (rank) {
-      text(copy('export.rankIntro'), left, 94, 32, COLOR.text, undefined, mainWidth);
-      const prefixWidth = text(copy('export.rankPrefix'), left, 222, 36, COLOR.green, undefined, mainWidth * .25);
-      const unitWidth = fitFont(copy('export.rankUnit'), 36, 'PingFang SC, Microsoft YaHei, sans-serif', mainWidth * .16);
-      const number = String(rank), numberX = left + prefixWidth + 16;
-      const width = fitFont(number, 120, 'Georgia, serif', mainWidth - prefixWidth - unitWidth - 40, 'italic');
-      ctx.fillStyle = COLOR.green; ctx.fillText(number, numberX, top + 222);
-      text(copy('export.rankUnit'), numberX + width + 24, 222, 36, COLOR.green, undefined, mainWidth * .16);
-      text(copy('export.rankSuffix'), left, 275, 32, COLOR.text, undefined, mainWidth);
-    } else {
-      text(copy('export.memory'), left, 165, 72, COLOR.green, undefined, mainWidth);
-      text(copy('export.revealed'), left, 245, 72, COLOR.green, undefined, mainWidth);
-    }
-    ctx.textAlign = 'right';
-    text(state.name ? copy('export.identity', { name: state.name }) : copy('export.anonymous'), right, 143, 26, COLOR.text, undefined, sideWidth);
-    text(copy('export.progress'), right, 194, 18, COLOR.muted, 'Consolas, monospace', sideWidth);
-    ctx.strokeStyle = COLOR.line; ctx.beginPath(); ctx.moveTo(left, top + 317); ctx.lineTo(right, top + 317); ctx.stroke();
-    const footerWidth = (right - left) / 2 - 16;
-    text(copy(DEMO ? 'export.demo' : rank ? 'export.numbered' : 'export.unnumbered'), right, 363, 18, COLOR.muted, undefined, footerWidth);
-    ctx.textAlign = 'left'; text(copy('export.footer'), left, 363, 20, COLOR.muted, 'Consolas, monospace', footerWidth);
+    const first = MEMORY.firstTime(state.arrivals, state.arrivalTimes);
+    const ordinal = DEMO ? '' : MEMORY.ordinal(rank);
+    MEMORY.draw(ctx, image, {
+      eyebrow: copy('export.eyebrow'),
+      identity: state.name ? copy('export.identity', { name: state.name }) : copy('export.anonymous'),
+      completion: ordinal ? copy('export.completion', { ordinal }) : copy('export.unnumbered'),
+      timeLabel: copy(first && state.verifiedAt ? 'export.timeLabel' : 'export.timeMissing'),
+      timeCode: (first?.hhmm || '----') + (state.verifiedAt?.hhmm || '----')
+    });
     return c.toDataURL('image/png');
   }
   async function showResult() {
@@ -349,6 +346,7 @@
       mergeProgress();
       state.arrivals = state.arrivals.filter(value => value !== id);
       state.opened = state.opened.filter(index => owner(index).id !== id);
+      delete state.arrivalTimes[id]; state.verifiedAt = null;
       state.revealed = false; state = normalize(state); resultUrl = ''; closeModal(); save(); render();
       $('#demoFeedback').textContent = copy('demo.clearFeedback', spot);
     });

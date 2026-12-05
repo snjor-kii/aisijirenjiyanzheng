@@ -2,6 +2,7 @@
   'use strict';
   const palette = getComputedStyle(document.documentElement);
   const P = Object.fromEntries(['black', 'ink', 'green', 'pale', 'moss', 'warm', 'violet', 'terminalSide', 'vacuumDepth', 'moonTrail', 'moonMid', 'cement', 'cementCrack', 'sky', 'skyRays', 'mouthDepth', 'cityShade', 'beastShade', 'buildingSide', 'ground', 'perspectiveLine'].map(key => [key, palette.getPropertyValue('--art-' + key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())).trim()]));
+  Object.assign(P, Object.fromEntries(['skylineGlow', 'skylineMid', 'skylineBg', 'skylineSun', 'skylineSunMid', 'skylineSunEnd', 'skylineStone', 'skylineStoneMid', 'skylineStoneEnd', 'skylineSide', 'skylineCap', 'skylineEdge', 'skylineGround', 'skylineLine', 'skylineGroundLine', 'skylineGrain', 'skylineRegister'].map(key => [key, palette.getPropertyValue('--art-' + key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())).trim()])));
   const TAU = Math.PI * 2;
   const grains = new Map();
   const seed = n => () => { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; return n / 4294967296; };
@@ -260,56 +261,87 @@
   }
 
   function skyline(c, t) {
-    const sunX = 164, sunY = 112 + Math.sin(t * .14) * 3, radius = 82 + Math.sin(t * .12) * 2;
-    glow(c, sunX, sunY, 132, P.warm, .36);
-    glow(c, 146, 194, 154, P.green, .18);
-    stars(c, 8, t);
-    c.save(); c.translate(sunX, sunY);
-    const sunset = c.createLinearGradient(0, -radius, 0, radius);
-    sunset.addColorStop(0, P.pale); sunset.addColorStop(.4, P.warm); sunset.addColorStop(1, P.moss);
-    ellipse(c, 0, 0, radius, radius, sunset, P.warm); c.clip();
-    c.globalAlpha = .5;
-    for (let k = 0; k < 8; k++) {
-      const y = -8 + k * 12 + Math.sin(t * .22 + k) * 2;
-      c.fillStyle = P.black; c.fillRect(-radius, y, radius * 2, 1 + k * .6);
-      line(c, [[-radius, y - 2], [radius, y - 2]], P.warm, .5);
-    } c.restore();
-    c.save(); c.translate(147, 209); c.rotate(-.1);
-    const towers = [[-132, 24, 82], [-90, 28, 112], [-44, 32, 126], [16, 26, 94], [79, 24, 116]];
-    towers.forEach(([x, w, h], k) => {
-      const shift = Math.sin(t * .22 + k * .8) * 1.5;
-      path(c, [[x + shift, 28], [x + shift, 28 - h], [x + w + shift, 23 - h], [x + w + shift, 23]], k === 2 ? P.moss : P.ink, P.green, .6);
-      path(c, [[x + w + shift, 23 - h], [x + w + 7 + shift, 31 - h], [x + w + 7 + shift, 32], [x + w + shift, 23]], P.buildingSide);
-      c.save(); c.fillStyle = P.warm; c.globalAlpha = .5 + Math.sin(t * .3 + k) * .12;
-      for (let y = 39 - h; y < 17; y += 12) {
-        c.fillRect(x + 6 + shift, y, 2, 4); c.fillRect(x + w - 8 + shift, y - 1, 2, 4);
-      } c.restore();
-      line(c, [[x + w / 2 + shift, 25 - h], [x + w / 2 + shift, 14 - h]], P.pale, .7);
+    // Use the editable SVG's 320 x 270 artwork coordinates, not the song card.
+    c.save(); c.scale(300 / 320, 300 / 270);
+    c.save(); c.scale(320, 270);
+    const skyGlow = c.createRadialGradient(.62, .43, 0, .62, .43, .7);
+    skyGlow.addColorStop(0, P.skylineGlow); skyGlow.addColorStop(.58, P.skylineMid); skyGlow.addColorStop(1, P.skylineBg);
+    c.fillStyle = skyGlow; c.fillRect(0, 0, 1, 1); c.restore();
+
+    // Only the sunset breathes; the five independent monuments remain still.
+    const radius = 101 + Math.sin(t * .12);
+    const sunset = c.createLinearGradient(181, 123 - radius, 181, 123 + radius);
+    sunset.addColorStop(0, P.skylineSun); sunset.addColorStop(.65, P.skylineSunMid); sunset.addColorStop(1, P.skylineSunEnd);
+    ellipse(c, 181, 123, radius, radius, sunset);
+    c.save(); c.globalAlpha = .16; c.lineWidth = 1;
+    ellipse(c, 181, 123, radius + 7, radius + 7, null, P.skylineEdge); c.restore();
+
+    const monuments = [
+      {
+        body: [[13, 240], [19, 164], [30, 151], [47, 151], [55, 164], [62, 240]],
+        side: [[47, 151], [55, 164], [62, 240], [48, 240]],
+        cap: [[19, 164], [30, 151], [47, 151], [48, 164]]
+      },
+      {
+        body: [[68, 241], [74, 119], [91, 101], [111, 101], [119, 114], [126, 241]],
+        side: [[111, 101], [119, 114], [126, 241], [112, 241]],
+        cap: [[74, 119], [91, 101], [111, 101], [112, 117]]
+      },
+      {
+        body: [[131, 241], [136, 66], [155, 44], [176, 44], [187, 63], [194, 241]],
+        side: [[176, 44], [187, 63], [194, 241], [177, 241]],
+        cap: [[136, 66], [155, 44], [176, 44], [177, 64]]
+      },
+      {
+        body: [[205, 241], [210, 137], [226, 119], [244, 119], [252, 134], [258, 241]],
+        side: [[244, 119], [252, 134], [258, 241], [244, 241]],
+        cap: [[210, 137], [226, 119], [244, 119], [244, 136]]
+      },
+      {
+        body: [[271, 241], [276, 187], [285, 174], [299, 174], [304, 188], [309, 241]],
+        side: [[299, 174], [304, 188], [309, 241], [299, 241]],
+        cap: [[276, 187], [285, 174], [299, 174], [299, 188]]
+      }
+    ];
+    monuments.forEach(({ body, side, cap }) => {
+      // SVG objectBoundingBox gradients must be normalized per stone.
+      const left = body[0][0], top = body[2][1], right = body[5][0], bottom = body[0][1];
+      c.save(); path(c, body); c.clip();
+      c.translate(left, top); c.scale(right - left, bottom - top);
+      const stone = c.createLinearGradient(0, 0, 1, 1);
+      stone.addColorStop(0, P.skylineStone); stone.addColorStop(.5, P.skylineStoneMid); stone.addColorStop(1, P.skylineStoneEnd);
+      c.fillStyle = stone; c.fillRect(0, 0, 1, 1); c.restore();
+      path(c, side, P.skylineSide); path(c, cap, P.skylineCap);
+      c.save(); c.globalAlpha = .58; line(c, [body[1], body[0]], P.skylineEdge, .8); c.restore();
     });
-    path(c, [[-145, 28], [140, 28], [175, 106], [-102, 106]], P.ground);
-    c.save(); c.globalAlpha = .18; ellipse(c, 18, 45, 94, 9, P.warm); c.restore();
-    for (let k = 0; k < 6; k++) {
-      line(c, [[-139 + k * 53, 30], [-95 + k * 45, 110]], P.perspectiveLine, .5);
-      line(c, [[-125, 40 + k * 10], [155, 40 + k * 10]], P.perspectiveLine, .5);
+
+    const ground = c.createLinearGradient(0, 241, 0, 270);
+    ground.addColorStop(0, P.skylineGround); ground.addColorStop(1, P.skylineBg);
+    c.fillStyle = ground; c.fillRect(0, 241, 320, 29);
+    line(c, [[0, 242], [320, 242]], P.skylineLine, .7);
+    line(c, [[34, 258], [286, 258]], P.skylineGroundLine, .5);
+
+    c.save(); c.globalAlpha = .32;
+    for (let y = 25; y <= 50; y += 5) {
+      for (let x = 17; x <= 47; x += 5) ellipse(c, x, y, .65, .65, P.skylineGrain);
     }
-    const y = 8 + Math.sin(t * .24) * 9;
-    line(c, [[-160, y], [163, y - 8]], P.green, 1.5); line(c, [[-160, y + 2], [163, y - 6]], P.pale, .5);
-    c.save(); c.globalAlpha = .28;
-    for (let k = 0; k < 2; k++) {
-      const yy = -26 + k * 55 + Math.sin(t * .2 + k) * 3;
-      c.fillStyle = P.black; c.fillRect(-150, yy, 320, 2);
-      c.fillStyle = P.warm; c.fillRect(-120 + k * 41, yy + 2, 74, 1);
-    } c.restore(); c.restore(); code(c, 8, 195, 267, 87, P.green);
+    for (let y = 183; y <= 208; y += 5) {
+      for (let x = 278; x <= 298; x += 5) ellipse(c, x, y, .7, .7, P.skylineGrain);
+    }
+    c.restore();
+    line(c, [[0, 15], [0, 0], [15, 0]], P.skylineRegister, .7);
+    line(c, [[305, 270], [320, 270], [320, 255]], P.skylineRegister, .7);
+    c.restore();
   }
 
   const scenes = [computer, radio, vacuum, moon, concrete, sky, mouth, beast, skyline];
-  function render(ctx, index, size, time = 0, verified = false) {
+  function render(ctx, index, size, time = 0, verified = false, height = size) {
     index = Math.max(0, Math.min(8, Math.trunc(Number(index) || 0)));
     time = Number.isFinite(time) ? time : 0;
-    if (!Number.isFinite(size) || size <= 0) return;
+    if (!Number.isFinite(size) || size <= 0 || !Number.isFinite(height) || height <= 0) return;
     ctx.save();
     try {
-      ctx.scale(size / 300, size / 300);
+      ctx.scale(size / 300, height / 300);
       ctx.beginPath(); ctx.rect(0, 0, 300, 300); ctx.clip();
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = P.black; ctx.fillRect(0, 0, 300, 300);
       ctx.lineJoin = 'bevel'; ctx.lineCap = 'butt';
