@@ -29,8 +29,8 @@
     "scanFirst": "请先到应援点扫码，再逐一点开本站三格。"
   },
   "done": {
-    "code": "ACCESS GRANTED / 09 VERIFIED",
-    "title": "已显影",
+    "code": "VERIFICATION COMPLETE",
+    "title": "保存留念",
     "loading": "正在生成结果图…",
     "failed": "纪念图未能生成，浏览器可能不支持图像导出；可以重试，打卡进度不会清空。",
     "regenerate": "重新生成",
@@ -178,9 +178,9 @@
     "postcardAlt": "超级电脑明信片：用户提供的艾热人物插画完整原图",
     "captionIdle": "内向的记忆 / 外向的冲撞",
     "captionReady": "点开呼吸亮起的图块",
-    "captionRevealed": "记忆\n已显影",
+    "captionRevealed": "",
     "visualCount": "{count}—09",
-    "visualVerified": "09—VERIFIED",
+    "visualVerified": "",
     "back": "翻回",
     "verify": "验证",
     "verifyBusy": "验证中",

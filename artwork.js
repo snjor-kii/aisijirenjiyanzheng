@@ -93,9 +93,9 @@
     dust(c, 0, t, P.pale, .36);
   }
 
-  function radio(c, t) {
+  function radio(c, t, clock = t) {
     glow(c, 198, 91, 137, P.warm, .3);
-    c.save(); c.translate(147, 165); c.rotate(-.16 + Math.sin(t * .23) * .025);
+    c.save(); c.translate(147, 165); c.rotate(-.16 + Math.sin(clock * .23) * .025);
     path(c, [[-96, -59], [58, -85], [104, 49], [-39, 104], [-95, 75]], P.green);
     path(c, [[58, -85], [89, -71], [122, 52], [104, 49]], P.violet);
     path(c, [[-78, -48], [46, -64], [70, -7], [-61, 15]], P.black);
@@ -238,11 +238,11 @@
     c.restore(); code(c, 6, 22, 262, 90); dust(c, 6, t, P.pale, .5);
   }
 
-  function beast(c, t) {
+  function beast(c, t, clock = t) {
     glow(c, 143, 159, 154, P.violet, .34);
     const breath = Math.sin(t * .39) * 5;
     const body = [[25, 199], [48, 157], [18, 104], [77, 120], [54, 38], [122, 93], [162, 31], [167, 104], [252, 57], [218, 134], [284, 157], [247, 191], [267, 245], [201, 227], [158, 284], [130, 236], [48, 261], [69, 221]];
-    c.save(); c.translate(150, 150); c.rotate(Math.sin(t * .24) * .027); c.translate(-150, -150);
+    c.save(); c.translate(150, 150); c.rotate(Math.sin(clock * .24) * .027); c.translate(-150, -150);
     path(c, body.map(([x, y], i) => [x + Math.sin(i * 1.5 + t * .37) * (i % 3 ? 2 : 5), y + Math.cos(i + t * .4) * 3]), P.green);
     path(c, [[25, 199], [95, 158], [91, 104], [134, 142], [180, 118], [218, 134], [199, 182], [243, 200], [166, 214 + breath], [155, 266], [130, 219], [68, 237]], P.beastShade);
     path(c, [[82, 161], [137, 147], [212, 155], [187, 193 + breath], [115, 209 + breath], [106, 185]], P.black);
@@ -260,7 +260,7 @@
     }); code(c, 7, 22, 23, 66, P.violet);
   }
 
-  function skyline(c, t) {
+  function skyline(c, t, clock = t, verified = false) {
     // Use the editable SVG's 320 x 270 artwork coordinates, not the song card.
     c.save(); c.scale(300 / 320, 300 / 270);
     c.save(); c.scale(320, 270);
@@ -268,13 +268,21 @@
     skyGlow.addColorStop(0, P.skylineGlow); skyGlow.addColorStop(.58, P.skylineMid); skyGlow.addColorStop(1, P.skylineBg);
     c.fillStyle = skyGlow; c.fillRect(0, 0, 1, 1); c.restore();
 
-    // Only the sunset breathes; the five independent monuments remain still.
-    const radius = 101 + Math.sin(t * .12);
+    // Preserve the sunset silhouette and keep all five monuments still.
+    const radius = 101 + Math.sin(clock * .12);
     const sunset = c.createLinearGradient(181, 123 - radius, 181, 123 + radius);
     sunset.addColorStop(0, P.skylineSun); sunset.addColorStop(.65, P.skylineSunMid); sunset.addColorStop(1, P.skylineSunEnd);
     ellipse(c, 181, 123, radius, radius, sunset);
     c.save(); c.globalAlpha = .16; c.lineWidth = 1;
     ellipse(c, 181, 123, radius + 7, radius + 7, null, P.skylineEdge); c.restore();
+    if (verified && t !== 0) {
+      c.save(); ellipse(c, 181, 123, radius, radius); c.clip();
+      const y = 123 + Math.sin(t * .25) * 95;
+      const scan = c.createLinearGradient(0, y - 24, 0, y + 24);
+      scan.addColorStop(0, 'transparent'); scan.addColorStop(.5, P.skylineSun); scan.addColorStop(1, 'transparent');
+      c.globalAlpha = .12 * (1 - Math.cos(t * .3));
+      c.fillStyle = scan; c.fillRect(80, y - 24, 202, 48); c.restore();
+    }
 
     const monuments = [
       {
@@ -345,7 +353,9 @@
       ctx.beginPath(); ctx.rect(0, 0, 300, 300); ctx.clip();
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = P.black; ctx.fillRect(0, 0, 300, 300);
       ctx.lineJoin = 'bevel'; ctx.lineCap = 'butt';
-      scenes[index](ctx, time);
+      // Reveal internal motion, without accelerating the existing object tilt.
+      // A zero clock retains the exact static composition in either state.
+      scenes[index](ctx, verified ? time * 3.2 : time, time, verified);
       // The emulsion is cached; only its slow drift changes between frames.
       ctx.save(); ctx.globalAlpha = verified ? .72 : .91;
       const offset = Math.sin(time * .2 + index) * 1.3;

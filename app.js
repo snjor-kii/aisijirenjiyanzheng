@@ -11,6 +11,7 @@
   const STORE = DEMO ? 'aisiji-demo-checkin-v1' : 'aisiji-checkin-v1';
   const COUNTER = window.AIRCounter;
   const MEMORY = window.AIRMemento;
+  const shell = MEMORY.mount($('#artStage'));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const pad = n => String(n).padStart(2, '0');
@@ -107,6 +108,7 @@
       const loaded = () => finish(true), failed = () => finish(false);
       const timer = setTimeout(failed, 8000);
       image.addEventListener('load', loaded, { once: true }); image.addEventListener('error', failed, { once: true });
+      if (image.complete && !image.naturalWidth) image.src = image.src;
     });
   }
   async function reveal() {
@@ -179,11 +181,17 @@
       button.tabIndex = state.revealed ? -1 : 0;
     });
     const count = state.spots.length, tiles = state.opened.length;
-    $('#verify').innerHTML = `${esc(copy(busy ? ($('#board').classList.contains('is-flipping') ? 'page.flipBusy' : 'page.verifyBusy') : state.revealed ? 'page.save' : 'page.verify'))}<span>${esc(copy('page.progress', { count: tiles }))}</span>`;
+    $('#verify').innerHTML = `${esc(copy(busy ? ($('#board').classList.contains('is-flipping') ? 'page.flipBusy' : 'page.verifyBusy') : state.revealed ? 'page.save' : 'page.verify'))}${state.revealed ? '' : `<span>${esc(copy('page.progress', { count: tiles }))}</span>`}`;
     $('#verify').classList.toggle('is-ready', count === 3 && !busy);
     $('#board').classList.toggle('is-revealed', state.revealed);
     if (!state.revealed && !busy) $('#board').classList.remove('is-merging');
     $('#postcard').hidden = !state.revealed;
+    shell.node.hidden = !state.revealed;
+    if (state.revealed) shell.update(mementoCopy(DEMO ? null : COUNTER.rank));
+    $('#challengeHead').hidden = state.revealed;
+    $('.verification-label').hidden = state.revealed;
+    $('.terminal-decor').hidden = state.revealed;
+    $('.board-foot').hidden = state.revealed;
     $('#grid').setAttribute('aria-hidden', String(state.revealed));
     $('#backToGrid').hidden = !state.revealed;
     $('#backToGrid').disabled = busy;
@@ -269,7 +277,7 @@
   function toResult() {
     if (state.spots.length !== 3) return toast(copy('toast.missingSpots', { left: 3 - state.spots.length }));
     if (!state.revealed) return reveal();
-    if (state.name === null) askId(); else showResult();
+    askId();
   }
   function askId() {
     openModal(copy('idModal.code'), `<form class="modal-content" id="idForm" autocomplete="off"><div class="modal-eyebrow">${esc(T.idModal.eyebrow)}</div><h2 id="modalTitle">${esc(T.idModal.title)}</h2><p>${esc(T.idModal.note)}</p><label class="id-field"><span aria-hidden="true">${esc(copy('idModal.prefix'))}</span><input type="text" id="idInput" maxlength="16" enterkeyhint="done" placeholder="${esc(T.idModal.placeholder)}" aria-label="${esc(T.idModal.placeholder)}" aria-describedby="inputError" value="${esc(state.name || '')}"></label><p id="inputError" class="input-error" role="status"></p><button class="button" type="submit">${esc(T.idModal.submit)}</button><button class="button secondary" type="button" id="idAnon">${esc(T.idModal.anonymous)}</button></form>`);
@@ -283,11 +291,22 @@
     input.oninput = () => { $('#inputError').textContent = ''; input.removeAttribute('aria-invalid'); };
     $('#idAnon').onclick = () => setId('');
   }
-  function setId(name) { state.name = name; resultUrl = ''; save(); closeModal(); showResult(); }
+  function setId(name) { state.name = name; resultUrl = ''; save(); render(); closeModal(); showResult(); }
   function rankStatus() {
     if (DEMO) return copy('rank.demo');
     if (COUNTER.rank) return copy('rank.ready', { rank: COUNTER.rank });
     return copy('rank.' + (Object.hasOwn(T.rank, COUNTER.status) ? COUNTER.status : 'idle'));
+  }
+  function mementoCopy(rank) {
+    const first = MEMORY.firstTime(state.arrivals, state.arrivalTimes);
+    const ordinal = DEMO ? '' : MEMORY.ordinal(rank);
+    return {
+      eyebrow: copy('export.eyebrow'),
+      identity: state.name ? copy('export.identity', { name: state.name }) : copy('export.anonymous'),
+      completion: ordinal ? copy('export.completion', { ordinal }) : copy('export.unnumbered'),
+      timeLabel: copy(first && state.verifiedAt ? 'export.timeLabel' : 'export.timeMissing'),
+      timeCode: (first?.hhmm || '----') + (state.verifiedAt?.hhmm || '----')
+    };
   }
   async function makeResult() {
     if (document.fonts?.ready) await document.fonts.ready;
@@ -297,15 +316,7 @@
     c.width = image.naturalWidth; c.height = image.naturalHeight;
     const ctx = c.getContext('2d');
     if (!ctx) throw Error('Canvas unavailable');
-    const first = MEMORY.firstTime(state.arrivals, state.arrivalTimes);
-    const ordinal = DEMO ? '' : MEMORY.ordinal(rank);
-    MEMORY.draw(ctx, image, {
-      eyebrow: copy('export.eyebrow'),
-      identity: state.name ? copy('export.identity', { name: state.name }) : copy('export.anonymous'),
-      completion: ordinal ? copy('export.completion', { ordinal }) : copy('export.unnumbered'),
-      timeLabel: copy(first && state.verifiedAt ? 'export.timeLabel' : 'export.timeMissing'),
-      timeCode: (first?.hhmm || '----') + (state.verifiedAt?.hhmm || '----')
-    });
+    MEMORY.draw(ctx, image, mementoCopy(rank));
     return c.toDataURL('image/png');
   }
   async function showResult() {
@@ -380,6 +391,7 @@
   }, { passive: true, capture: true });
   window.addEventListener('counterstatus', () => {
     if (COUNTER.status === 'ready') resultUrl = '';
+    if (state.revealed) shell.update(mementoCopy(DEMO ? null : COUNTER.rank));
     if ($('#rankStatus')) $('#rankStatus').textContent = rankStatus();
   });
   window.addEventListener('storage', event => {
