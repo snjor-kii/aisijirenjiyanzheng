@@ -15,7 +15,6 @@
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const pad = n => String(n).padStart(2, '0');
-  const wait = ms => new Promise(resolve => setTimeout(resolve, reducedMotion.matches ? 0 : ms));
   let state = { schema: 3, arrivals: [], arrivalTimes: {}, verifiedAt: null, opened: [], spots: [], name: null, revealed: false }, busy = false, storageAvailable = true, resultUrl = '', toastTimer, returnFocus = null, resultGeneration = 0;
   function normalize(saved) {
     const ids = values => [...new Set(Array.isArray(values) ? values.filter(id => SPOTS.some(s => s.id === id)) : [])];
@@ -69,20 +68,20 @@
   const owner = index => SPOTS[GROUPS.findIndex(group => group.includes(index))];
   const arrived = id => state.arrivals.includes(id);
   const remaining = spot => GROUPS[SPOTS.indexOf(spot)].filter(index => !opened(index));
-  const duration = token => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(token));
 
   // Artwork is separate from check-in state; one capped loop drives all nine tiles.
-  let frame = 0, lastFrame = 0, artTime = 0, pageActive = true, boardVisible = true;
+  let frame = 0, lastFrame = 0, artTime = 0, pageActive = true, boardVisible = true, paintedProgress = null;
   const artCanvases = [];
   function motif(ctx, index, x, y, size, verified = false, height = size) {
     ctx.save(); ctx.translate(x, y); window.AIRArt.render(ctx, index, size, 0, verified, height); ctx.restore();
   }
   function paintArtwork() {
+    paintedProgress = state.opened.join(',');
     artCanvases.forEach(({ canvas, ctx, index }) => {
       window.AIRArt.render(ctx, index, canvas.width, artTime, opened(index));
     });
   }
-  const canAnimate = () => pageActive && boardVisible && !document.hidden && !reducedMotion.matches && !state.revealed && !$('#modal').open && !$('#board').classList.contains('is-flipping');
+  const canAnimate = () => pageActive && boardVisible && !document.hidden && !reducedMotion.matches && !busy && !state.revealed && !$('#modal').open;
   function tick(now) {
     frame = 0;
     if (!canAnimate()) { lastFrame = 0; return; }
@@ -97,19 +96,39 @@
     if (canAnimate()) frame = requestAnimationFrame(tick);
   }
   function fitGrid() {
-    const expanded = state.revealed || $('#board').classList.contains('is-flipping');
-    $('#grid').style.height = ($('#grid').clientWidth * (expanded ? Number($('#postcard').getAttribute('height')) / Number($('#postcard').getAttribute('width')) : 1)) + 'px';
+    const grid = $('#grid');
+    const height = grid.clientWidth * (state.revealed ? Number($('#postcard').getAttribute('height')) / Number($('#postcard').getAttribute('width')) : 1) + 'px';
+    if (grid.style.height !== height) grid.style.height = height;
   }
+  let postcardTask = null, decodedSource = '';
   function ensurePostcard() {
     const image = $('#postcard');
-    if (image.complete && image.naturalWidth) return Promise.resolve(image);
-    return new Promise((resolve, reject) => {
-      const finish = ok => { clearTimeout(timer); image.removeEventListener('load', loaded); image.removeEventListener('error', failed); ok ? resolve(image) : reject(Error('Postcard unavailable')); };
-      const loaded = () => finish(true), failed = () => finish(false);
+    if (decodedSource === image.src && image.complete && image.naturalWidth) return Promise.resolve(image);
+    if (postcardTask) return postcardTask;
+    postcardTask = new Promise((resolve, reject) => {
+      let settled = false, decoding = false;
+      const finish = ok => {
+        if (settled) return;
+        settled = true; clearTimeout(timer);
+        image.removeEventListener('load', loaded); image.removeEventListener('error', failed);
+        if (ok) { decodedSource = image.src; resolve(image); }
+        else { decodedSource = ''; reject(Error('Postcard unavailable')); }
+      };
+      const failed = () => finish(false);
+      const loaded = async () => {
+        if (decoding || settled) return;
+        decoding = true;
+        try {
+          if (image.decode) await image.decode();
+          finish(Boolean(image.naturalWidth));
+        } catch { failed(); }
+      };
       const timer = setTimeout(failed, 8000);
-      image.addEventListener('load', loaded, { once: true }); image.addEventListener('error', failed, { once: true });
-      if (image.complete && !image.naturalWidth) image.src = image.src;
-    });
+      image.addEventListener('load', loaded); image.addEventListener('error', failed);
+      if (image.complete && image.naturalWidth) loaded();
+      else if (image.complete) image.src = image.src;
+    }).finally(() => { postcardTask = null; });
+    return postcardTask;
   }
   async function reveal() {
     if (busy || state.spots.length !== 3 || state.revealed) return;
@@ -121,18 +140,20 @@
       if (!state.verifiedAt) state.verifiedAt = clickedAt;
       resultUrl = ''; save();
       COUNTER.request();
-      $('#board').classList.add('is-flipping'); render();
-      await wait(duration('--flip-duration'));
-      $('#board').classList.add('is-merging');
-      await wait(duration('--merge-duration'));
-      state.revealed = true; save(); render();
-      $('#postcard').focus({ preventScroll: true });    } catch { toast(copy('toast.postcardFailed')); }
+      $('#board').classList.add('is-flipping');
+      await window.AIRMotion.turn(true, () => { state.revealed = true; render(); });
+      save();
+      $('#postcard').focus({ preventScroll: true });
+    } catch { toast(copy('toast.postcardFailed')); }
     finally { $('#board').classList.remove('is-flipping'); busy = false; render(); }
   }
-  function flipBack() {
+  async function flipBack() {
     if (busy || !state.revealed) return;
-    state.revealed = false; save(); $('#board').classList.remove('is-flipping', 'is-merging'); render();
-    $('#verify').focus({ preventScroll: true });
+    busy = true; render();
+    try {
+      await window.AIRMotion.turn(false, () => { state.revealed = false; paintedProgress = ''; render(); paintArtwork(); });
+      save();
+    } finally { busy = false; render(); $('#verify').focus({ preventScroll: true }); }
   }
   function songTag(index) {
     const track = TRACKS[index];
@@ -144,7 +165,7 @@
   }
   function build() {
     $('#grid').innerHTML = layout.order.map(i => `<button type="button" class="tile" data-tile="${i}" ><span class="tile-inner"><span class="tile-front"><canvas aria-hidden="true"></canvas>${songTag(i)}<span class="tile-state" aria-hidden="true"></span></span><span class="tile-back" aria-hidden="true"></span></span></button>`).join('');
-    $$('.tile').forEach(button => {
+    $$('#grid .tile').forEach(button => {
       const index = Number(button.dataset.tile);
       button.addEventListener('click', () => openTile(index));
       const canvas = button.querySelector('canvas'); canvas.width = canvas.height = 320;
@@ -157,7 +178,7 @@
     arrangeTiles(); render();
   }
   function arrangeTiles() {
-    const tiles = new Map($$('.tile').map(button => [Number(button.dataset.tile), button]));
+    const tiles = new Map($$('#grid .tile').map(button => [Number(button.dataset.tile), button]));
     layout.order.forEach((index, position) => {
       const button = tiles.get(index);
       if (!button) return;
@@ -169,7 +190,7 @@
   function $$(selector) { return [...document.querySelectorAll(selector)]; }
   function render() {
     if (!busy && layout.refresh()) arrangeTiles();
-    $$('.tile').forEach(button => {
+    $$('#grid .tile').forEach(button => {
       const index = Number(button.dataset.tile), position = Number(button.dataset.position);
       const checked = opened(index), ready = arrived(owner(index).id) && !checked;
       button.classList.toggle('is-done', checked); button.classList.toggle('is-ready', ready); button.disabled = busy || state.revealed;
@@ -197,12 +218,16 @@
     $('#backToGrid').disabled = busy;
     $('#boardCaption').textContent = copy(state.revealed ? 'page.captionRevealed' : state.arrivals.length > count ? 'page.captionReady' : 'page.captionIdle');
     $('#visualCount').textContent = copy(state.revealed ? 'page.visualVerified' : 'page.visualCount', { count: pad(tiles) });
-    fitGrid(); paintArtwork(); syncAnimation();
+    fitGrid();
+    if (!busy && !state.revealed && paintedProgress !== state.opened.join(',')) paintArtwork();
+    syncAnimation();
     $('#verify').disabled = busy;
     if (DEMO) renderDemo();
     $('#systemStatus').textContent = copy(busy ? 'page.statusBusy' : state.revealed ? 'page.statusRevealed' : count === 3 ? 'page.statusComplete' : 'page.statusProgress', { arrivals: state.arrivals.length, spots: count, tiles });
   }
+  let modalExit = null;
   function openModal(code, content, songIndex = null) {
+    if (modalExit) { modalExit.cancel(); modalExit = null; }
     if ($('#modal').open) $('#modal').close();
     returnFocus = document.activeElement;
     const song = Number.isInteger(songIndex);
@@ -217,10 +242,18 @@
     const first = $('#modalBody').querySelector('input, button, a');
     (first || $('#closeModal')).focus({ preventScroll: true });
   }
-  function closeModal() { resultGeneration++; $('#modal').close(); }
-  $('#closeModal').addEventListener('click', closeModal);
-  $('#modal').addEventListener('click', event => { if (event.target === $('#modal')) { const rect = $('#modal').getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeModal(); } });
-  $('#modal').addEventListener('cancel', () => { resultGeneration++; });
+  function closeModal(animated = false) {
+    resultGeneration++;
+    const modal = $('#modal');
+    if (modalExit) { modalExit.cancel(); modalExit = null; }
+    if (!animated || reducedMotion.matches || !modal.open || !modal.animate) { modal.close(); return; }
+    const animation = modal.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(var(--space-2))' }], { duration: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--modal-exit-duration')), easing: 'ease-out' });
+    modalExit = animation;
+    animation.finished.then(() => { if (modalExit === animation) { modalExit = null; modal.close(); } }).catch(() => {});
+  }
+  $('#closeModal').addEventListener('click', () => closeModal(true));
+  $('#modal').addEventListener('click', event => { if (event.target === $('#modal')) { const rect = $('#modal').getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeModal(true); } });
+  $('#modal').addEventListener('cancel', event => { event.preventDefault(); closeModal(true); });
   $('#modal').addEventListener('close', () => { if ($('#modal').open) return; if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true }); syncAnimation(); });
   function modalArt(index, verified = true) {
     const canvas = $('#modalBody .modal-art');
@@ -404,6 +437,7 @@
   });
   if (DEMO) buildDemo();
   build();
+  ensurePostcard().catch(() => { /* Preparation failure never blocks the nine artworks; verify can retry. */ });
   if (notice) setTimeout(() => toast(notice), 900);
   const entry = new URL(location.href), arrivals = entry.searchParams.getAll('checkin');
   if (arrivals.length) {

@@ -99,21 +99,77 @@
       if (alpha !== 1) e.setAttribute('opacity', alpha);
       svg.append(e);
     };
-    decorate({ path(d, fill, stroke, width = 1) { shape('path', { d }, fill, stroke, width); }, dot(cx, cy, r, fill) { shape('circle', { cx, cy, r }, fill); }, opacity(value) { alpha = value; } });
+    let dotFill;
+    const dotPaths = [];
+    const flushDots = () => {
+      if (!dotPaths.length) return;
+      shape('path', { d: dotPaths.join('') }, dotFill);
+      dotPaths.length = 0;
+    };
+    // Batch only consecutive, non-overlapping dots with the same fill/alpha.
+    // Two arcs retain decorate's exact circles; flush at painter-order boundaries.
+    decorate({
+      path(d, fill, stroke, width = 1) { flushDots(); shape('path', { d }, fill, stroke, width); },
+      dot(x, y, r, fill) {
+        if (fill !== dotFill) { flushDots(); dotFill = fill; }
+        dotPaths.push(`M${x + r} ${y}a${r} ${r} 0 1 0 ${-2 * r} 0a${r} ${r} 0 1 0 ${2 * r} 0Z`);
+      },
+      opacity(value) { if (value !== alpha) { flushDots(); alpha = value; } }
+    });
+    flushDots();
     const fields = {};
     for (const key of ['eyebrow', 'identity', 'completion', 'timeLabel', 'timeCode']) {
       const e = document.createElement('span'); e.className = 'memento-' + key; fields[key] = e; node.append(e);
     }
     parent.append(node);
+    const entries = Object.entries(fields);
+    const values = Object.fromEntries(entries.map(([key]) => [key, '']));
+    const dirty = new Set();
+    let width = 0, fitFrame = 0;
     const fit = () => {
-      if (node.hidden || !node.clientWidth) return;
-      for (const e of Object.values(fields)) {
-        e.style.fontSize = '';
-        if (e.scrollWidth > e.clientWidth) e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * e.clientWidth / e.scrollWidth * .99 + 'px';
+      fitFrame = 0;
+      // Keep invalidations pending while hidden or waiting for a nonzero size.
+      if (node.hidden || width <= 0 || !dirty.size) return;
+      const pending = Array.from(dirty);
+      dirty.clear();
+      // Reset all affected fields before any measurement, then batch shrink writes.
+      for (const e of pending) if (e.style.fontSize) e.style.fontSize = '';
+      const sizes = pending.map(e => {
+        const available = e.clientWidth, natural = e.scrollWidth;
+        return available > 0 && natural > available
+          ? [e, parseFloat(getComputedStyle(e).fontSize) * available / natural * .99 + 'px']
+          : null;
+      });
+      for (const result of sizes) if (result) result[0].style.fontSize = result[1];
+    };
+    const scheduleFit = () => {
+      if (!fitFrame && !node.hidden && width > 0 && dirty.size) fitFrame = requestAnimationFrame(fit);
+    };
+    const invalidateFit = () => {
+      for (const [, e] of entries) dirty.add(e);
+      scheduleFit();
+    };
+    new ResizeObserver(([entry]) => {
+      const nextWidth = entry.contentRect.width;
+      if (nextWidth === width) return;
+      width = nextWidth;
+      invalidateFit();
+    }).observe(node);
+    if (document.fonts) {
+      document.fonts.ready.then(invalidateFit);
+      document.fonts.addEventListener('loadingdone', invalidateFit);
+    }
+    return {
+      node,
+      update(copy) {
+        for (const [key, e] of entries) {
+          const value = copy[key] == null ? '' : String(copy[key]);
+          if (values[key] === value) continue;
+          values[key] = value; e.textContent = value; dirty.add(e);
+        }
+        scheduleFit();
       }
     };
-    new ResizeObserver(fit).observe(node);
-    return { node, update(copy) { for (const [key, e] of Object.entries(fields)) e.textContent = copy[key]; fit(); } };
   }
   window.AIRMemento = { ordinal, normalizeTime, captureTime, firstTime, earlier, draw, mount };
 })();

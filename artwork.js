@@ -343,6 +343,8 @@
   }
 
   const scenes = [computer, radio, vacuum, moon, concrete, sky, mouth, beast, skyline];
+  // Brisk signals, gentler breathing/orbits, and the slowest sunset scan.
+  const verifiedSpeeds = [1.65, 1.8, 1.35, 1.2, 1.4, 1.3, 1.5, 1.55, 1.1];
   function render(ctx, index, size, time = 0, verified = false, height = size) {
     index = Math.max(0, Math.min(8, Math.trunc(Number(index) || 0)));
     time = Number.isFinite(time) ? time : 0;
@@ -353,9 +355,10 @@
       ctx.beginPath(); ctx.rect(0, 0, 300, 300); ctx.clip();
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = P.black; ctx.fillRect(0, 0, 300, 300);
       ctx.lineJoin = 'bevel'; ctx.lineCap = 'butt';
-      // Reveal internal motion, without accelerating the existing object tilt.
-      // A zero clock retains the exact static composition in either state.
-      scenes[index](ctx, verified ? time * 3.2 : time, time, verified);
+      // Reveal scene-specific internal motion; radio/beast/skyline keep the
+      // original outer clock, with no new rotation or monument movement.
+      // Zero time and all unverified scenes retain their original composition.
+      scenes[index](ctx, verified ? time * verifiedSpeeds[index] : time, time, verified);
       // The emulsion is cached; only its slow drift changes between frames.
       ctx.save(); ctx.globalAlpha = verified ? .72 : .91;
       const offset = Math.sin(time * .2 + index) * 1.3;

@@ -42,7 +42,7 @@ for name, page in pages.items():
     page = page.replace('<body', '<body data-content-inline="true"', 1).replace('src="postcard.png"', 'src="data:image/png;base64,' + image + '"')
     for stylesheet in ['tokens.css', 'style.css']:
         page = page.replace('<link rel="stylesheet" href="' + stylesheet + '">', '<style>' + (root / stylesheet).read_text() + '</style>')
-    for script in ['content-loader.js', 'artwork.js', 'layout.js', 'counter-client.js', 'memento.js', 'app.js']:
+    for script in ['content-loader.js', 'artwork.js', 'layout.js', 'counter-client.js', 'memento.js', 'motion.js', 'app.js']:
         code = (root / script).read_text().replace('</script', '<\\/script')
         page = page.replace('<script src="' + script + '"></script>', '<script>' + code + '</script>')
     (output / name).write_text(page)
