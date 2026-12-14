@@ -199,12 +199,24 @@
     });
   }
   function $$(selector) { return [...document.querySelectorAll(selector)]; }
+  let progressCopy;
   function updateProgress() {
-    const left = SPOTS.filter(spot => arrived(spot.id))
-      .reduce((total, spot) => total + remaining(spot).length, 0);
+    const pending = SPOTS.filter(spot => arrived(spot.id)).map(spot => remaining(spot).length);
+    const left = pending.reduce((total, count) => total + count, 0);
     const tiles = state.opened.length;
-    $('.instruction-note').textContent = left ? copy('page.pending', { left })
-      : copy(tiles === 9 ? 'page.finish' : tiles ? 'page.next' : 'page.start');
+    const step = left ? (pending.some(count => count > 0 && count < 3) ? 'pending' : 'ready')
+      : tiles === 9 ? 'finish' : tiles ? 'next' : 'start';
+    const text = copy('page.' + step, { left });
+    if (text === progressCopy) return;
+    const animate = progressCopy !== undefined;
+    progressCopy = text;
+    const note = $('.instruction-note');
+    const keyword = /\[\[([^\]]+)\]\]/.exec(text);
+    if (!keyword) { note.textContent = text; return; }
+    const selection = document.createElement('span');
+    selection.className = 'instruction-selection' + (animate ? ' is-selecting' : '');
+    selection.textContent = keyword[1];
+    note.replaceChildren(text.slice(0, keyword.index), selection, text.slice(keyword.index + keyword[0].length));
   }
   function render() {
     updateProgress();
@@ -239,7 +251,6 @@
     $('#grid').setAttribute('aria-hidden', String(state.revealed));
     $('#backToGrid').hidden = !state.revealed;
     $('#backToGrid').disabled = busy;
-    $('#boardCaption').textContent = copy(state.revealed ? 'page.captionRevealed' : tiles ? 'page.captionReview' : state.arrivals.length > count ? 'page.captionReady' : 'page.captionIdle');
     $('#visualCount').textContent = copy(state.revealed ? 'page.visualVerified' : 'page.visualCount', { count: tiles });
     fitGrid();
     if (!busy && !state.revealed && paintedProgress !== state.opened.join(',')) paintArtwork();

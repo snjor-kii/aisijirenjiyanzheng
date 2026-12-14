@@ -77,6 +77,13 @@ dialog.song-modal{width:min(calc(100% - var(--space-6)),var(--song-card-width));
 .challenge-head h1{margin:0 0 6px -10px;font-size:clamp(28px,8.6vw,40px)}
 .challenge-head h1 span:last-child{font-size:13px;margin:0}
 .instruction-note{font-size:13px;font-weight:600;letter-spacing:0}
+.instruction-selection{position:relative;display:inline-block;background:linear-gradient(#efffbd,#efffbd) left center/100% 1.25em no-repeat}
+@media(prefers-reduced-motion:no-preference){
+  .instruction-selection.is-selecting{animation:instruction-select 380ms ease-out both}
+  .instruction-selection.is-selecting::after{content:'';position:absolute;width:5px;height:1.1em;top:50%;left:100%;transform:translate(-50%,-50%);border-block:1px solid currentColor;background:linear-gradient(currentColor,currentColor) center/1px 100% no-repeat;pointer-events:none;animation:instruction-caret 380ms ease-out both}
+}
+@keyframes instruction-select{from{background-size:0 1.25em}to{background-size:100% 1.25em}}
+@keyframes instruction-caret{0%{left:0;opacity:1}85%{opacity:1}100%{left:100%;opacity:0}}
 .terminal-slashes{top:19px;opacity:.72}.terminal-dots,.terminal-circuit{display:none}
 .board-foot{padding:9px 3px 1px;font-size:11px}.board-foot span:last-child{color:var(--green);font:600 13px var(--mono);white-space:nowrap}
 .tile:not(.is-done) .tile-front:before{background:radial-gradient(#0008 .7px, transparent 1px) 0 0/3px 3px}
