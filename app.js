@@ -69,29 +69,35 @@
   const arrived = id => state.arrivals.includes(id);
   const remaining = spot => GROUPS[SPOTS.indexOf(spot)].filter(index => !opened(index));
 
-  // Artwork is separate from check-in state; one capped loop drives all nine tiles.
-  let frame = 0, lastFrame = 0, artTime = 0, pageActive = true, boardVisible = true, paintedProgress = null;
+  // Artwork is separate from check-in state; one capped loop drives either the board or the open song.
+  let frame = 0, lastFrame = 0, activeCover = null, pageActive = true, boardVisible = true, paintedProgress = null;
   const artCanvases = [];
-  function motif(ctx, index, x, y, size, verified = false, height = size) {
-    ctx.save(); ctx.translate(x, y); window.AIRArt.render(ctx, index, size, 0, verified, height); ctx.restore();
+  const sceneTimes = new Float64Array(TRACKS.length);
+  function drawScene({ canvas, ctx, index }, elapsed = 0) {
+    sceneTimes[index] += elapsed;
+    window.AIRArt.render(ctx, index, canvas.width, sceneTimes[index], opened(index), canvas.height);
   }
-  function paintArtwork() {
+  function paintArtwork(elapsed = 0) {
+    if (activeCover) {
+      drawScene(activeCover, elapsed);
+      return;
+    }
     paintedProgress = state.opened.join(',');
-    artCanvases.forEach(({ canvas, ctx, index }) => {
-      window.AIRArt.render(ctx, index, canvas.width, artTime, opened(index));
-    });
+    artCanvases.forEach(scene => drawScene(scene, elapsed));
   }
-  const canAnimate = () => pageActive && boardVisible && !document.hidden && !reducedMotion.matches && !busy && !state.revealed && !$('#modal').open;
+  const canAnimate = () => pageActive && !document.hidden && !reducedMotion.matches && !busy && !state.revealed
+    && ($('#modal').open ? !!activeCover : boardVisible);
   function tick(now) {
     frame = 0;
     if (!canAnimate()) { lastFrame = 0; return; }
     if (!lastFrame || now - lastFrame >= 1000 / 24) {
-      if (lastFrame) artTime += Math.min((now - lastFrame) / 1000, .1);
-      lastFrame = now; paintArtwork();
+      const elapsed = lastFrame ? Math.min((now - lastFrame) / 1000, .1) : 0;
+      lastFrame = now; paintArtwork(elapsed);
     }
     frame = requestAnimationFrame(tick);
   }
   function syncAnimation() {
+    $('#grid').classList.toggle('glow-paused', $('#modal').open || !canAnimate());
     cancelAnimationFrame(frame); frame = 0; lastFrame = 0;
     if (canAnimate()) frame = requestAnimationFrame(tick);
   }
@@ -140,7 +146,12 @@
       if (!state.verifiedAt) state.verifiedAt = clickedAt;
       resultUrl = ''; save();
       COUNTER.request();
-      $('#board').classList.add('is-flipping');
+      const board = $('#board');
+      const tilt = getComputedStyle(board).transform;
+      board.classList.add('is-flipping');
+      if (!reducedMotion.matches && board.animate && !document.hidden) {
+        await board.animate([{transform:tilt}, {transform:'none'}], {duration:180, easing:'ease-out'}).finished.catch(() => {});
+      }
       await window.AIRMotion.turn(true, () => { state.revealed = true; render(); });
       save();
       $('#postcard').focus({ preventScroll: true });
@@ -164,7 +175,7 @@
     return `<div class="song-header"><span class="song-order">${esc(track.order)}</span><h2 id="modalTitle">${esc(copy('detail.headerTitle', track))}</h2></div><p class="song-performers">${esc(track.performers)}</p>`;
   }
   function build() {
-    $('#grid').innerHTML = layout.order.map(i => `<button type="button" class="tile" data-tile="${i}" ><span class="tile-inner"><span class="tile-front"><canvas aria-hidden="true"></canvas>${songTag(i)}<span class="tile-state" aria-hidden="true"></span></span><span class="tile-back" aria-hidden="true"></span></span></button>`).join('');
+    $('#grid').innerHTML = layout.order.map(i => `<button type="button" class="tile" data-tile="${i}" ><span class="tile-inner"><span class="tile-front"><canvas aria-hidden="true"></canvas><span class="halo" aria-hidden="true"></span>${songTag(i)}<span class="tile-state" aria-hidden="true"></span></span><span class="tile-back" aria-hidden="true"></span></span></button>`).join('');
     $$('#grid .tile').forEach(button => {
       const index = Number(button.dataset.tile);
       button.addEventListener('click', () => openTile(index));
@@ -188,11 +199,20 @@
     });
   }
   function $$(selector) { return [...document.querySelectorAll(selector)]; }
+  function updateProgress() {
+    const left = SPOTS.filter(spot => arrived(spot.id))
+      .reduce((total, spot) => total + remaining(spot).length, 0);
+    const tiles = state.opened.length;
+    $('.instruction-note').textContent = left ? copy('page.pending', { left })
+      : copy(tiles === 9 ? 'page.finish' : tiles ? 'page.next' : 'page.start');
+  }
   function render() {
+    updateProgress();
     if (!busy && layout.refresh()) arrangeTiles();
     $$('#grid .tile').forEach(button => {
       const index = Number(button.dataset.tile), position = Number(button.dataset.position);
       const checked = opened(index), ready = arrived(owner(index).id) && !checked;
+      button.classList.toggle('collected', checked && done(owner(index).id));
       button.classList.toggle('is-done', checked); button.classList.toggle('is-ready', ready); button.disabled = busy || state.revealed;
       const track = TRACKS[index];
       button.querySelector('.song-tag').hidden = !checked;
@@ -204,7 +224,8 @@
       button.tabIndex = state.revealed ? -1 : 0;
     });
     const count = state.spots.length, tiles = state.opened.length;
-    $('#verify').innerHTML = `${esc(copy(busy ? ($('#board').classList.contains('is-flipping') ? 'page.flipBusy' : 'page.verifyBusy') : state.revealed ? 'page.save' : 'page.verify'))}${state.revealed ? '' : `<span>${esc(copy('page.progress', { count: tiles }))}</span>`}`;
+    $('#verify').textContent = copy(busy ? ($('#board').classList.contains('is-flipping') ? 'page.flipBusy' : 'page.verifyBusy')
+      : state.revealed ? 'page.save' : tiles === 9 ? 'page.verify' : 'page.waiting');
     $('#verify').classList.toggle('is-ready', count === 3 && !busy);
     $('#board').classList.toggle('is-revealed', state.revealed);
     if (!state.revealed && !busy) $('#board').classList.remove('is-merging');
@@ -218,19 +239,20 @@
     $('#grid').setAttribute('aria-hidden', String(state.revealed));
     $('#backToGrid').hidden = !state.revealed;
     $('#backToGrid').disabled = busy;
-    $('#boardCaption').textContent = copy(state.revealed ? 'page.captionRevealed' : state.arrivals.length > count ? 'page.captionReady' : 'page.captionIdle');
-    $('#visualCount').textContent = copy(state.revealed ? 'page.visualVerified' : 'page.visualCount', { count: pad(tiles) });
+    $('#boardCaption').textContent = copy(state.revealed ? 'page.captionRevealed' : tiles ? 'page.captionReview' : state.arrivals.length > count ? 'page.captionReady' : 'page.captionIdle');
+    $('#visualCount').textContent = copy(state.revealed ? 'page.visualVerified' : 'page.visualCount', { count: tiles });
     fitGrid();
     if (!busy && !state.revealed && paintedProgress !== state.opened.join(',')) paintArtwork();
     syncAnimation();
-    $('#verify').disabled = busy;
+    $('#verify').disabled = busy || count < 3;
     if (DEMO) renderDemo();
-    $('#systemStatus').textContent = copy(busy ? 'page.statusBusy' : state.revealed ? 'page.statusRevealed' : count === 3 ? 'page.statusComplete' : 'page.statusProgress', { arrivals: state.arrivals.length, spots: count, tiles });
+    $('#systemStatus').textContent = copy(busy ? 'page.statusBusy' : state.revealed ? 'page.statusRevealed' : count === 3 ? 'page.statusComplete' : 'page.statusProgress', { tiles, hint: $('.instruction-note').textContent });
   }
   let modalExit = null;
   function openModal(code, content, songIndex = null) {
     if (modalExit) { modalExit.cancel(); modalExit = null; }
     if ($('#modal').open) $('#modal').close();
+    activeCover = null;
     returnFocus = document.activeElement;
     const song = Number.isInteger(songIndex);
     $('#modal').classList.toggle('song-modal', song);
@@ -239,7 +261,8 @@
     if (song) $('#modalCode').innerHTML = songDetails(songIndex);
     else $('#modalCode').textContent = code;
     $('#modalBody').innerHTML = content;
-    $('#modal').showModal(); syncAnimation();
+    $('#modal').classList.toggle('identity-modal', !!$('#idForm'));
+    $('#modal').showModal(); $('#modal').scrollTop = 0; syncAnimation();
     // Native dialog contains Tab focus and makes the rest of the page inert.
     const first = $('#modalBody').querySelector('input, button, a');
     (first || $('#closeModal')).focus({ preventScroll: true });
@@ -256,13 +279,23 @@
   $('#closeModal').addEventListener('click', () => closeModal(true));
   $('#modal').addEventListener('click', event => { if (event.target === $('#modal')) { const rect = $('#modal').getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeModal(true); } });
   $('#modal').addEventListener('cancel', event => { event.preventDefault(); closeModal(true); });
-  $('#modal').addEventListener('close', () => { if ($('#modal').open) return; if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true }); syncAnimation(); });
+  $('#modal').addEventListener('close', () => {
+    if ($('#modal').open) return;
+    activeCover = null;
+    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    syncAnimation();
+  });
   function modalArt(index, verified = true) {
     const canvas = $('#modalBody .modal-art');
     if (canvas) {
       canvas.classList.toggle('is-locked', !verified);
       canvas.width = 640; canvas.height = verified && index === 8 ? 540 : 640;
-      motif(canvas.getContext('2d'), index, 0, 0, canvas.width, verified, canvas.height);
+      const scene = { canvas, ctx: canvas.getContext('2d'), index };
+      drawScene(scene);
+      if (verified) {
+        activeCover = scene;
+        syncAnimation();
+      }
     }
   }
   function lyricCredit(spot) {
@@ -271,11 +304,19 @@
   function lyricQuote(spot) {
     return `<p class="lyric">${esc(copy('detail.lyricQuote', spot))}</p><p class="lyric-credit">${esc(copy('detail.creditPrefix'))}${lyricCredit(spot)}</p>`;
   }
+  // AIR: use geometry rather than punctuation baselines for a common centre line.
+  const airMorse = `<svg class="air-morse" viewBox="0 0 84 8" width="84" height="8" aria-hidden="true" fill="currentColor">
+    <circle cx="3" cy="4" r="2.5"/><rect x="9" y="2" width="14" height="4" rx="2"/>
+    <circle cx="33" cy="4" r="2.5"/><circle cx="42" cy="4" r="2.5"/>
+    <circle cx="53" cy="4" r="2.5"/><rect x="59" y="2" width="14" height="4" rx="2"/><circle cx="79" cy="4" r="2.5"/>
+  </svg>`;
   function songLyrics(index) {
     const track = TRACKS[index];
-    return `<p class="lyric song-lyric">${esc(track.lyrics)}</p>`;
+    const accent = [2,0,1,2,2,0,3,1,2][index];
+    const lines = track.lyrics.split('\n').map((line,i) => i === accent ? `<em>${esc(line)}</em>` : esc(line));
+    return `<p class="lyric song-lyric">${lines.join('\n')}</p><div class="record-edge" aria-hidden="true">AIR  /  艾·思集 ${airMorse}</div>`;
   }
-  function details(spot, index = GROUPS[SPOTS.indexOf(spot)][0], fresh = false) {
+  function details(spot, index) {
     if (busy) return;
     const checked = opened(index);
     if (checked) {
@@ -284,16 +325,36 @@
       openModal(copy('detail.code', { index: pad(index + 1), state: copy('detail.codeLocked') }), `<section class="modal-content"><canvas class="modal-art" aria-hidden="true"></canvas><div class="modal-eyebrow">${esc(copy('detail.eyebrowLocked'))}</div><h2 id="modalTitle">${esc(spot.name)}</h2>${lyricQuote(spot)}<p class="small-note">${esc(copy('detail.lockedNote'))}</p></section>`);
     }
     modalArt(index, checked);
-    if (fresh) $('#modalBody .modal-art').classList.add('is-opening');
+    if (checked) {
+      const source = $(`.tile[data-tile="${index}"]`);
+      const art = $('.song-card canvas');
+      returnFocus = source;
+      if (!reducedMotion.matches && art.animate) {
+        const from = source.getBoundingClientRect(), to = art.getBoundingClientRect();
+        const x = from.left - to.left + (from.width - to.width)/2;
+        const y = from.top - to.top + (from.height - to.height)/2;
+        art.animate([{transform:`translate(${x}px,${y}px) scale(${from.width/to.width},${from.height/to.height}) rotate(var(--grid-angle))`,opacity:.52}, {transform:'none',opacity:1}], {duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
+      }
+    }
   }
   function openTile(index) {
     if (busy || state.revealed) return;
     mergeProgress();
-    const spot = owner(index), fresh = arrived(spot.id) && !opened(index);
-    if (fresh) {
-      state.opened.push(index); state = normalize(state); resultUrl = ''; save();
+    const spot = owner(index);
+    if (!arrived(spot.id) || opened(index)) {
+      render();
+      details(spot, index);
+      return;
     }
-    render(); details(spot, index, fresh);
+    state.opened.push(index);
+    state = normalize(state);
+    resultUrl = '';
+    save();
+    render();
+    if (!reducedMotion.matches && Element.prototype.animate) {
+      const tile = $(`.tile[data-tile="${index}"]`);
+      tile.animate([{scale:'.96'}, {scale:'1'}], {duration:300, easing:'ease-out'});
+    }
   }
   function light(id) {
     const spot = SPOTS.find(s => s.id === id);
@@ -306,7 +367,12 @@
     }
     state = normalize(state); save(); render();
     if (innerWidth <= 700 && !state.revealed) $('#board').scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'center' });
-    toast(copy(done(id) ? 'toast.repeatComplete' : repeat ? 'toast.repeatArrived' : 'toast.arrived', { name: spot.name, left: remaining(spot).length }));
+    if (!reducedMotion.matches && !repeat && Element.prototype.animate) {
+      $$('.tile.is-ready').filter(el => owner(+el.dataset.tile).id === id).forEach((el, i) => {
+        el.animate([{opacity:.45, scale:'.94'}, {opacity:1, scale:'1'}], {duration:380, delay:i*90, fill:'backwards'});
+      });
+    }
+    if (repeat) toast(copy(done(id) ? 'toast.repeatComplete' : 'toast.repeatArrived', { name: spot.name, left: remaining(spot).length }));
     if (DEMO) $('#demoFeedback').textContent = copy('demo.arrivedFeedback', spot);
   }
   function toResult() {
@@ -315,15 +381,26 @@
     askId();
   }
   function askId() {
-    openModal(copy('idModal.code'), `<form class="modal-content" id="idForm" autocomplete="off"><div class="modal-eyebrow">${esc(T.idModal.eyebrow)}</div><h2 id="modalTitle">${esc(T.idModal.title)}</h2><p>${esc(T.idModal.note)}</p><label class="id-field"><span aria-hidden="true">${esc(copy('idModal.prefix'))}</span><input type="text" id="idInput" maxlength="16" enterkeyhint="done" placeholder="${esc(T.idModal.placeholder)}" aria-label="${esc(T.idModal.placeholder)}" aria-describedby="inputError" value="${esc(state.name || '')}"></label><p id="inputError" class="input-error" role="status"></p><button class="button" type="submit">${esc(T.idModal.submit)}</button><button class="button secondary" type="button" id="idAnon">${esc(T.idModal.anonymous)}</button></form>`);
+    openModal(copy('idModal.code'), `<form class="modal-content" id="idForm" autocomplete="off"><div class="modal-eyebrow">${esc(T.idModal.eyebrow)}</div><h2 id="modalTitle">${esc(T.idModal.title)}</h2><p>${esc(T.idModal.note)}</p><div class="plate-preview" aria-hidden="true"><small>VERIFICATION COMPLETE</small><strong id="signature"></strong><div>${airMorse}<span>${esc(mementoCopy(null).timeCode)}</span></div></div>
+      <label class="id-field"><span aria-hidden="true">${esc(copy('idModal.prefix'))}</span><input type="text" id="idInput" maxlength="16" enterkeyhint="done" placeholder="${esc(T.idModal.placeholder)}" aria-label="${esc(T.idModal.placeholder)}" aria-describedby="inputError" value="${esc(state.name || '')}"><small id="idLength"></small></label><p id="inputError" class="input-error" role="status"></p><button class="button" type="submit">${esc(T.idModal.submit)}</button><button class="button secondary" type="button" id="idAnon">${esc(T.idModal.anonymous)}</button></form>`);
     const input = $('#idInput');
+    const draft = () => [...input.value.trim().replace(/^[@＠]+/, '').trim()].slice(0, 16).join('');
+    function preview() {
+      const name = draft();
+      $('#signature').textContent = name ? copy('export.identity', { name }) : 'ID : —';
+      $('#signature').style.fontSize = '';
+      const plate = $('#signature');
+      if (plate.scrollWidth > plate.clientWidth) plate.style.fontSize = (parseFloat(getComputedStyle(plate).fontSize) * plate.clientWidth / plate.scrollWidth) + 'px';
+      $('#idLength').textContent = `${input.value.length}/16`;
+    }
+    preview();
     $('#idForm').onsubmit = event => {
       event.preventDefault();
-      const name = [...input.value.trim().replace(/^[@＠]+/, '').trim()].slice(0, 16).join('');
+      const name = draft();
       if (!name) { $('#inputError').textContent = T.idModal.empty; input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
       setId(name);
     };
-    input.oninput = () => { $('#inputError').textContent = ''; input.removeAttribute('aria-invalid'); };
+    input.oninput = () => { preview(); $('#inputError').textContent = ''; input.removeAttribute('aria-invalid'); };
     $('#idAnon').onclick = () => setId('');
   }
   function setId(name) { state.name = name; resultUrl = ''; save(); render(); closeModal(); showResult(); }
@@ -406,11 +483,7 @@
       row.querySelectorAll('button').forEach(button => { button.disabled = busy; });
     });
   }
-  $('#verify').onclick = () => {
-    if (busy) return;
-    if (state.spots.length === 3) return state.revealed ? toResult() : reveal();
-    toast(copy(state.arrivals.length > state.spots.length ? 'toast.missingTiles' : 'toast.scanFirst', { left: 9 - state.opened.length }));
-  };
+  $('#verify').onclick = () => { if (!busy && state.spots.length === 3) toResult(); };
   $('#backToGrid').onclick = flipBack;
   document.addEventListener('visibilitychange', syncAnimation);
   window.addEventListener('pagehide', () => { pageActive = false; syncAnimation(); });

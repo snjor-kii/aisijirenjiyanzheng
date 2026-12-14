@@ -40,13 +40,13 @@
   --grid-angle: -1.4deg;
   --warm: #d0a779;
   --paper: #cbd2bd;
-  --flip-duration: 2200ms;
+  --flip-duration: 2020ms;
   /* Return and dialog exit are deliberately shorter than the ceremonial forward turn. */
   --back-duration: 480ms;
   --modal-exit-duration: 140ms;
   --merge-duration: 1000ms;
   --ready-duration: 2800ms;
-  --locked-blur: calc(var(--unit) * 3);
+  --locked-blur: 5px;
   --reveal-duration: 1400ms;
   --dock-width: var(--board-width);
   --white: #ffffff;

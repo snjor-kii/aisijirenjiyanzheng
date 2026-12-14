@@ -76,7 +76,8 @@
       if (forward) {
         animate(layer, [{ transform: 'none', offset: 0 }, { transform: 'none', offset: .45 }, { transform: moved, offset: 1 }], { duration: total, easing: ease });
         for (const { cell, inner, rect, position } of cells) {
-          animate(inner, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], { duration: total, easing: 'cubic-bezier(.65,.02,.24,1)' });
+          const delay = 80 * (Math.abs(position % 3 - 1) + Math.abs(Math.floor(position / 3) - 1));
+          animate(inner, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], { delay, duration: total - 160, easing: 'cubic-bezier(.65,.02,.24,1)' });
           const x = position % 3 * start.width / 3 - (rect.x - start.x);
           const y = Math.floor(position / 3) * start.height / 3 - (rect.y - start.y);
           const merged = `translate(${x}px,${y}px) scale(${start.width / 3 / rect.width},${start.height / 3 / rect.height})`;

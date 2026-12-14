@@ -64,3 +64,60 @@ dialog.song-modal{width:min(calc(100% - var(--space-6)),var(--song-card-width));
 .verify.is-ready:not(:disabled){animation:verify-ready var(--slow) var(--ease) both}
 @keyframes verify-ready{from{box-shadow:0 0 0 transparent}to{box-shadow:0 0 var(--space-5) color-mix(in srgb,var(--green) 14%,transparent)}}
 @keyframes modal-entry{from{opacity:0;translate:0 var(--space-2)}to{opacity:1;translate:0 0}}
+
+/* A tilted print with one shared progress counter. */
+:root{--board-width:min(89vw, max(282px, 100svh - 355px), 480px)}
+.page{padding-top:calc(52px + env(safe-area-inset-top));padding-bottom:env(safe-area-inset-bottom)}
+.verification-board{padding:9px;margin-bottom:26px;transition:none;box-shadow:5px 6px 0 #182416}
+.verification-board:not(.is-revealed,.is-flipping,.motion-layer){transform:rotate(var(--grid-angle))}
+.verification-board.is-revealed{box-shadow:none}
+.verification-label{top:-34px;font-size:16px;font-weight:600;letter-spacing:.14em;right:0;display:flex;justify-content:space-between;align-items:center}
+.verification-label:after{content:'AIR  /  HUMAN CHECK';font:10px var(--mono);letter-spacing:.08em;color:var(--muted)}
+.challenge-head{padding:13px 12px 12px 16px}
+.challenge-head h1{margin:0 0 6px -10px;font-size:clamp(28px,8.6vw,40px)}
+.challenge-head h1 span:last-child{font-size:13px;margin:0}
+.instruction-note{font-size:13px;font-weight:600;letter-spacing:0}
+.terminal-slashes{top:19px;opacity:.72}.terminal-dots,.terminal-circuit{display:none}
+.board-foot{padding:9px 3px 1px;font-size:11px}.board-foot span:last-child{color:var(--green);font:600 13px var(--mono);white-space:nowrap}
+.tile:not(.is-done) .tile-front:before{background:radial-gradient(#0008 .7px, transparent 1px) 0 0/3px 3px}
+.tile:not(.is-done,.is-ready) .tile-front:after{transform:none;inset:calc(50% - 3px) auto auto calc(50% - 6px);width:12px;height:10px;background:#b3bda6;border-radius:1px;opacity:.8}
+.tile:not(.is-done,.is-ready) .tile-front:before{inset:calc(50% - 10px) auto auto calc(50% - 5px);width:6px;height:7px;border:2px solid #bac5ae;border-radius:7px 7px 0 0;opacity:.8}
+.tile.is-ready .tile-front{outline:2px solid var(--green);outline-offset:-2px;z-index:2}
+.tile.is-ready .tile-state{inset:0;display:grid;place-content:center;background:#04100099;text-align:center;font-size:12px;font-weight:600;z-index:2}
+.tile.is-ready .tile-state:before{content:'＋';font:30px/1.1 var(--mono);margin-bottom:4px}
+.verify{flex:1;font-weight:600;font-size:16px}.verify:disabled{cursor:default;color:#a2ae99;border-color:#36442e;background:#11170f;transform:none;font-size:14px}
+.footer-tools:has([hidden]){display:none}#backToGrid{height:48px;font-size:14px;min-width:78px}.page-footer{padding-top:6px}.page-footer a{min-height:44px;padding:14px}
+@media(max-height:710px){:root{--board-width:min(89vw,max(278px,100svh - 292px),440px)}.page{padding-top:43px}.verification-board{margin-bottom:17px}.challenge-head{padding:8px 12px}.challenge-head h1{font-size:27px;margin-bottom:1px}.board-foot{padding-top:4px}.verification-label{top:-29px}}
+/* Album insert */
+dialog.song-modal{margin:auto;width:min(100% - 24px,400px);border-radius:0;animation:none;background:#0a0e09}
+.song-modal .modal-top{padding:20px 20px 14px}.song-header{gap:14px}.song-header h2{font-size:clamp(23px,7.5vw,32px);font-weight:700}.song-header .song-order{font-size:24px;color:var(--green)}
+.song-performers{font-size:14px;margin:4px 0 0}.song-modal #closeModal{min-width:44px;min-height:44px;color:var(--text);font-size:26px}
+.song-card{padding:16px 0 14px;text-align:left}.song-card .modal-art,.song-card.skyline-card .modal-art{width:min(100%,max(170px,100dvh - 352px));margin:auto}
+.song-card .song-lyric{margin:18px 0;line-height:1.8;text-align:left;font-size:16px!important}.song-lyric em{font-style:normal;color:var(--green)}
+.record-edge,.plate-preview div{display:flex;justify-content:space-between;border-top:1px solid var(--memento-divider);font:11px var(--mono);color:var(--muted);padding-top:13px}
+.air-morse{display:block;align-self:center;color:var(--green);flex:none}
+@media(prefers-reduced-motion:no-preference){.song-modal[open] .song-lyric{animation:modal-entry .24s .16s both}.identity-modal[open]{animation:sheet-in .29s var(--ease) both}}
+@keyframes sheet-in{from{transform:translateY(80px);opacity:0}to{transform:none;opacity:1}}
+/* Draft only: the mounted postcard changes on confirmation. */
+dialog.identity-modal{margin:auto auto 0;width:min(100%,460px);border-radius:0;background:#0e130e;clip-path:polygon(15px 0,calc(100% - 15px) 0,100% 15px,100% 100%,0 100%,0 15px);border-color:#526547}
+.identity-modal .modal-top{border:none;padding:4px 14px 0 22px;color:var(--green)}.identity-modal #closeModal{min-height:44px;border:none;font-size:13px}
+#idForm{text-align:left;padding:0 22px calc(14px + env(safe-area-inset-bottom))}#idForm .modal-eyebrow{display:none}#idForm h2{font-size:28px;font-weight:650;margin:0;letter-spacing:0}#idForm p{margin:4px 0 0;font-size:14px}
+.plate-preview{background:#080d08;border:1px solid var(--green);margin:18px 0;padding:12px 16px;color:var(--text)}.plate-preview small{font:11px var(--mono);letter-spacing:.09em;color:var(--green)}.plate-preview strong{display:block;white-space:nowrap;font:600 29px/48px var(--sans)}.plate-preview div{padding-top:9px}
+.id-field{margin:0;border-color:#829274;border-radius:0;background:var(--black)}#idLength{font:11px var(--mono);color:var(--muted)}#idForm .button{font-weight:600;font-size:16px;border-radius:0;margin:0}#idForm #idAnon{border:none;background:none;font-size:14px;color:var(--muted);font-weight:400;text-decoration:underline;text-underline-offset:5px}
+@media(max-height:540px){#idForm>p:not(.input-error),.plate-preview small,.plate-preview div{display:none}.plate-preview{margin:8px 0;padding:0 12px}#idForm h2{font-size:21px}}
+
+/* Each set of three enters the same breath on its final reveal.
+   Fade pre-painted shadows, keeping the song label above the glow. */
+.halo{display:none}
+#grid .collected .halo,#grid .collected::after{
+  display:block;position:absolute;inset:0;pointer-events:none;
+  opacity:.66;animation:green-breath 3.4s ease-in-out infinite;
+}
+#grid .collected .halo{
+  box-shadow:inset 0 0 4px 1px #d3ff99,inset 0 0 17px 4px #89ff39b8,inset 0 0 34px 7px #66fa2359;
+}
+#grid .collected::after{
+  content:"";box-shadow:0 0 7px #93ff49ab,0 0 19px 2px #80ff383d;
+}
+#grid.glow-paused .collected .halo,#grid.glow-paused .collected::after{animation-play-state:paused}
+@keyframes green-breath{0%,100%{opacity:.31}50%{opacity:1}}
