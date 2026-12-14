@@ -39,11 +39,12 @@ output = Path(args.out).resolve()
 output.mkdir(parents=True, exist_ok=True)
 image = base64.b64encode((root / 'postcard.png').read_bytes()).decode()
 for name, page in pages.items():
-    page = page.replace('<body', '<body data-content-inline="true"', 1).replace('src="postcard.png"', 'src="data:image/png;base64,' + image + '"')
+    page = page.replace('<body', '<body data-content-inline="true"', 1)
+    page = re.sub(r'src="postcard\.png(?:\?[^"]*)?"', 'src="data:image/png;base64,' + image + '"', page)
     for stylesheet in ['tokens.css', 'style.css']:
         page = page.replace('<link rel="stylesheet" href="' + stylesheet + '">', '<style>' + (root / stylesheet).read_text() + '</style>')
     for script in ['content-loader.js', 'artwork.js', 'layout.js', 'counter-client.js', 'memento.js', 'motion.js', 'app.js']:
         code = (root / script).read_text().replace('</script', '<\\/script')
-        page = page.replace('<script src="' + script + '"></script>', '<script>' + code + '</script>')
+        page = re.sub(r'<script src="' + re.escape(script) + r'(?:\?[^"]*)?"></script>', lambda _: '<script>' + code + '</script>', page)
     (output / name).write_text(page)
 print('Created offline index.html and demo.html from content.json')

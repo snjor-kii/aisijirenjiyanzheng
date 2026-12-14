@@ -59,9 +59,9 @@
     const styles = getComputedStyle(document.documentElement);
     const color = key => styles.getPropertyValue('--memento-' + key).trim();
     const sans = styles.getPropertyValue('--poster-sans').trim(), mono = styles.getPropertyValue('--poster-mono').trim();
+    ctx.drawImage(image, 0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.save();
     ctx.scale(ctx.canvas.width / 1280, ctx.canvas.height / 1563);
-    ctx.drawImage(image, 0, 0, 1280, 1563);
     decorate({
       path(d, fill, stroke, width = 1) {
         const shape = new Path2D(d);
@@ -89,6 +89,7 @@
     node.id = 'mementoShell'; node.className = 'memento-shell'; node.hidden = true;
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 1280 1563'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    svg.setAttribute('preserveAspectRatio', 'none');
     node.append(svg);
     let alpha = 1;
     const shape = (tag, attrs, fill, stroke, width) => {
