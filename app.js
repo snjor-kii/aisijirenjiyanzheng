@@ -13,9 +13,6 @@
   const MEMORY = window.AIRMemento;
   // Keep the clean artwork detached. Only flattened PNGs enter the page.
   const poster = $('#postcard');
-  const artwork = new Image();
-  artwork.fetchPriority = 'high';
-  artwork.src = poster.dataset.source;
   for (const type of ['contextmenu', 'dragstart']) {
     $('#artStage').addEventListener(type, event => {
       if (busy || (state.revealed && !poster.classList.contains('saveable'))) event.preventDefault();
@@ -115,35 +112,59 @@
     const height = grid.clientWidth * (state.revealed ? Number($('#postcard').getAttribute('height')) / Number($('#postcard').getAttribute('width')) : 1) + 'px';
     if (grid.style.height !== height) grid.style.height = height;
   }
-  let postcardTask = null, decodedSource = '';
-  function ensurePostcard() {
-    const image = artwork;
-    if (decodedSource === image.src && image.complete && image.naturalWidth) return Promise.resolve(image);
-    if (postcardTask) return postcardTask;
-    postcardTask = new Promise((resolve, reject) => {
-      let settled = false, decoding = false;
-      const finish = ok => {
+  // The load event plus valid dimensions is sufficient when Safari rejects
+  // decode() for an otherwise usable image. Never expose the source in the DOM.
+  function loadImage(image, url) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const valid = () => image.complete && image.naturalWidth > 0 && image.naturalHeight > 0;
+      const finish = stage => {
         if (settled) return;
-        settled = true; clearTimeout(timer);
-        image.removeEventListener('load', loaded); image.removeEventListener('error', failed);
-        if (ok) { decodedSource = image.src; resolve(image); }
-        else { decodedSource = ''; reject(Error('Postcard unavailable')); }
+        settled = true;
+        clearTimeout(timer);
+        image.onload = image.onerror = null;
+        if (stage) reject(new Error(stage));
+        else resolve(image);
       };
-      const failed = () => finish(false);
-      const loaded = async () => {
-        if (decoding || settled) return;
-        decoding = true;
-        try {
-          if (image.decode) await image.decode();
-          finish(Boolean(image.naturalWidth));
-        } catch { failed(); }
+      const timer = setTimeout(() => {
+        if (valid()) return finish();
+        finish('timeout');
+        image.removeAttribute('src');
+      }, 20000);
+      image.onerror = () => finish('load');
+      image.onload = async () => {
+        try { await image.decode?.(); } catch { /* Check the decoded dimensions below. */ }
+        finish(valid() ? null : 'decode');
       };
-      const timer = setTimeout(failed, 8000);
-      image.addEventListener('load', loaded); image.addEventListener('error', failed);
-      if (image.complete && image.naturalWidth) loaded();
-      else if (image.complete) image.src = image.src;
-    }).finally(() => { postcardTask = null; });
+      image.src = url;
+    });
+  }
+  let postcardTask;
+  function ensurePostcard() {
+    if (!postcardTask) {
+      postcardTask = (async () => {
+        // One automatic retry using the original PNG, including on older iOS.
+        for (const url of [poster.dataset.source, poster.dataset.fallback]) {
+          const image = new Image();
+          image.fetchPriority = 'high';
+          try { return await loadImage(image, url); }
+          catch (error) {
+            if (url === poster.dataset.fallback) throw error;
+          }
+        }
+      })().catch(error => { postcardTask = null; throw error; });
+    }
     return postcardTask;
+  }
+  function posterError(error) {
+    console.warn('Poster preparation failed', error);
+    switch (error.message) {
+      case 'timeout': return '插画加载超时，请检查网络后重试。打卡进度已保留。';
+      case 'load': return '插画加载失败，请联网后重试。打卡进度已保留。';
+      case 'decode': return '图片解码失败，请重新生成海报。';
+      case 'compose': return '海报合成失败，请重试。打卡进度已保留。';
+      default: return '海报显示失败，请重试。打卡进度已保留。';
+    }
   }
   async function reveal() {
     if (busy || state.spots.length !== 3 || state.revealed) return;
@@ -155,9 +176,7 @@
       if (!state.verifiedAt) state.verifiedAt = clickedAt;
       save();
       COUNTER.request();
-      await document.fonts?.ready;
-      const composite = composePoster();
-      await poster.decode?.();
+      const composite = await composePoster();
       const board = $('#board');
       const tilt = getComputedStyle(board).transform;
       board.classList.add('is-flipping');
@@ -167,7 +186,7 @@
       await window.AIRMotion.turn(true, () => { state.revealed = true; render(); }, composite);
       save();
       $('#postcard').focus({ preventScroll: true });
-    } catch { toast(copy('toast.postcardFailed')); }
+    } catch (error) { toast(posterError(error)); }
     finally { $('#board').classList.remove('is-flipping'); busy = false; render(); }
   }
   async function flipBack() {
@@ -250,7 +269,7 @@
     $('#board').classList.toggle('is-revealed', state.revealed);
     if (!state.revealed && !busy) $('#board').classList.remove('is-merging');
     poster.hidden = !state.revealed;
-    if (busy || state.name === null) poster.classList.remove('saveable');
+    if (busy || state.name === null || posterKey !== JSON.stringify(currentFields())) poster.classList.remove('saveable');
     if (state.revealed) refreshPoster();
     $('#challengeHead').hidden = state.revealed;
     $('.verification-label').hidden = state.revealed;
@@ -438,31 +457,62 @@
       timeCode: (first?.hhmm || '----') + (state.verifiedAt?.hhmm || '----')
     };
   }
+  async function encodePoster(image, fields) {
+    const canvas = document.createElement('canvas');
+    try {
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw Error('Canvas unavailable');
+      MEMORY.draw(ctx, image, fields);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (!blob?.size) throw Error('PNG unavailable');
+      return URL.createObjectURL(blob);
+    } catch (cause) {
+      throw new Error('compose', { cause });
+    } finally {
+      canvas.width = canvas.height = 0;
+    }
+  }
+  const currentFields = () => mementoCopy(DEMO ? null : COUNTER.rank);
+  let posterTask = null, activeUrl = '';
+  async function updatePoster() {
+    const [image] = await Promise.all([ensurePostcard(), document.fonts?.ready]);
+    // A rank or signature may change while the PNG is being encoded.
+    for (;;) {
+      const fields = currentFields();
+      const key = JSON.stringify(fields);
+      if (key === posterKey) return activeUrl;
+      poster.classList.remove('saveable');
+      const url = await encodePoster(image, fields);
+      try {
+        await loadImage(new Image(), url);
+      } catch (cause) {
+        URL.revokeObjectURL(url);
+        throw new Error('decode', { cause });
+      }
+      if (key !== JSON.stringify(currentFields())) {
+        URL.revokeObjectURL(url);
+        continue;
+      }
+      const previous = activeUrl;
+      poster.src = activeUrl = url;
+      posterKey = key;
+      // Keep the old URL alive while the flip animation or a download finishes.
+      if (previous) setTimeout(() => URL.revokeObjectURL(previous), 30000);
+      return url;
+    }
+  }
   function composePoster() {
-    const fields = mementoCopy(DEMO ? null : COUNTER.rank);
-    const key = JSON.stringify(fields);
-    if (posterKey === key) return poster.src;
-    poster.classList.remove('saveable');
-    const c = document.createElement('canvas');
-    c.width = artwork.naturalWidth; c.height = artwork.naturalHeight;
-    const ctx = c.getContext('2d');
-    if (!ctx) throw Error('Canvas unavailable');
-    MEMORY.draw(ctx, artwork, fields);
-    const png = c.toDataURL('image/png');
-    if (!png.startsWith('data:image/png')) throw Error('PNG unavailable');
-    poster.src = png;
-    posterKey = key;
-    return png;
+    if (!posterTask) posterTask = updatePoster().finally(() => { posterTask = null; });
+    return posterTask;
   }
   async function refreshPoster() {
     try {
-      await Promise.all([ensurePostcard(), document.fonts?.ready]);
-      if (!state.revealed) return;
-      const png = composePoster();
-      await poster.decode?.();
-      if (poster.src === png) poster.classList.toggle('saveable', !busy && state.name !== null);
-    } catch {
-      if (state.revealed && poster.complete) toast(copy('toast.postcardFailed'));
+      const url = await composePoster();
+      if (state.revealed && activeUrl === url) poster.classList.toggle('saveable', !busy && state.name !== null);
+    } catch (error) {
+      if (state.revealed && !$('#modal').open) toast(posterError(error));
     }
   }
   async function showResult() {
@@ -471,9 +521,11 @@
     $('#editId').onclick = askId;
     $('#retryRank').onclick = showResult;
     try {
-      await Promise.all([ensurePostcard(), document.fonts?.ready, COUNTER.request()]);
+      await COUNTER.request();
       if (generation !== resultGeneration || !$('#modal').open || !$('#resultImg')) return;
-      const resultUrl = composePoster();
+      const resultUrl = await composePoster();
+      if (generation !== resultGeneration || !$('#modal').open || !$('#resultImg')) return;
+      poster.classList.toggle('saveable', !busy && state.name !== null);
       $('#rankStatus').textContent = rankStatus();
       $('#retryRank').hidden = Boolean(COUNTER.rank) || !COUNTER.configured;
       $('#resultImg').src = resultUrl; $('#resultImg').hidden = false; $('#resultLoading').hidden = true;
@@ -481,9 +533,9 @@
       saveButton.onclick = () => {
         const a = document.createElement('a'); a.href = resultUrl; a.download = copy('export.filename').replace(/[\/\\]/g, '_'); document.body.append(a); a.click(); a.remove(); toast(T.toast.saveHint);
       };
-    } catch {
+    } catch (error) {
       if (generation !== resultGeneration || !$('#resultLoading')) return;
-      $('#resultLoading').textContent = copy('done.failed');
+      $('#resultLoading').textContent = posterError(error);
       const retry = $('#saveImage'); retry.disabled = false; retry.textContent = copy('done.regenerate'); retry.onclick = showResult;
     }
   }

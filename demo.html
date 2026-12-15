@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#060806">
 <meta name="description" content="艾·思集 · 超级电脑。九个动态记忆图块，三站打卡，一起翻面。">
 <title>艾·思集 · 手动打卡 Demo / AIR</title>
+<link rel="preload" as="image" type="image/webp" href="postcard.webp?v=95-1" fetchpriority="high">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css?v=composite-1">
 </head>
@@ -21,7 +22,7 @@
     </header>
     <div class="art-stage" id="artStage">
       <div class="grid" id="grid" data-copy-aria-label="page.gridLabel" aria-label="九宫格：到站扫码亮起三格，逐一点开显影完成打卡"></div>
-      <img class="postcard" id="postcard" draggable="false" data-source="postcard.png?v=raised-id" width="1117" height="1408" data-copy-alt="done.imageAlt" alt="超级电脑纪念海报" tabindex="-1" hidden>
+      <img class="postcard" id="postcard" draggable="false" data-source="postcard.webp?v=95-1" data-fallback="postcard.png?v=raised-id" width="1117" height="1408" data-copy-alt="done.imageAlt" alt="超级电脑纪念海报" tabindex="-1" hidden>
     </div>
     <div class="board-foot" aria-hidden="true"><span id="boardCaption" data-copy="page.boardCaption">Love Is Colder Than Death</span><span id="visualCount"></span></div>
   </section>
@@ -50,6 +51,6 @@
 <script src="counter-client.js"></script>
 <script src="memento.js?v=bottom-id"></script>
 <script src="motion.js?v=composite-1"></script>
-<script src="app.js?v=composite-1"></script>
+<script src="app.js?v=webp-blob-1"></script>
 </body>
 </html>
