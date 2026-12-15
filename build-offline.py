@@ -42,7 +42,7 @@ for name, page in pages.items():
     page = page.replace('<body', '<body data-content-inline="true"', 1)
     page = re.sub(r'src="postcard\.png(?:\?[^"]*)?"', 'src="data:image/png;base64,' + image + '"', page)
     for stylesheet in ['tokens.css', 'style.css']:
-        page = page.replace('<link rel="stylesheet" href="' + stylesheet + '">', '<style>' + (root / stylesheet).read_text() + '</style>')
+        page = re.sub(r'<link rel="stylesheet" href="' + re.escape(stylesheet) + r'(?:\?[^"]*)?">', lambda _: '<style>' + (root / stylesheet).read_text() + '</style>', page)
     for script in ['content-loader.js', 'artwork.js', 'layout.js', 'counter-client.js', 'memento.js', 'motion.js', 'app.js']:
         code = (root / script).read_text().replace('</script', '<\\/script')
         page = re.sub(r'<script src="' + re.escape(script) + r'(?:\?[^"]*)?"></script>', lambda _: '<script>' + code + '</script>', page)

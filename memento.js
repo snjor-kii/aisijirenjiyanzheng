@@ -37,11 +37,11 @@
     dot(1238, 619, 5, 'circuit-dot');
     for (const y of [862, 893, 924]) dot(1244, y, 4, 'circuit-dot');
     for (let y = 1082; y < 1265; y += 26) path(`M1227 ${y}L1235 ${y + 7}V${y + 24}L1227 ${y + 17}Z`, 'circuit-block');
-    path('M58 1336H1196L1220 1360V1522H86L58 1494Z', 'plate');
-    path('M58 1336H1196L1220 1360', null, 'plate-edge', 3);
-    path('M682 1366V1499', null, 'divider', 2);
+    path('M58 1226H1196L1220 1250V1412H86L58 1384Z', 'plate');
+    path('M58 1226H1196L1220 1250', null, 'plate-edge', 3);
+    path('M682 1256V1389', null, 'divider', 2);
     let x = 728;
-    const y = 1487, unit = 5;
+    const y = 1377, unit = 5;
     for (const letter of ['.-', '..', '.-.']) {
       for (const atom of letter) {
         if (atom === '.') { dot(x + unit / 2, y + unit / 2, unit / 2, 'morse'); x += unit; }
@@ -52,7 +52,7 @@
     }
     for (let i = 0; i < 5; i++) {
       const x = 1068 + i * 22;
-      path(`M${x} 1484H${x + 10}L${x - 12} 1506H${x - 22}Z`, 'morse');
+      path(`M${x} 1374H${x + 10}L${x - 12} 1396H${x - 22}Z`, 'morse');
     }
   }
   function draw(ctx, image, copy) {
@@ -83,10 +83,10 @@
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color(fill); ctx.fillText(value, x, y * sy / sx);
     };
     text(copy.eyebrow, 86, 60, 25, 'text', mono, 690);
-    text(copy.identity, 91, 1408, 52, 'text', sans, 565);
-    text(copy.completion, 91, 1474, 39, 'completion', sans, 565);
-    text(copy.timeLabel, 728, 1376, 16, 'muted', mono, 454);
-    text(copy.timeCode, 724, 1459, 76, 'text', mono, 472);
+    text(copy.identity, 91, 1298, 52, 'text', sans, 565);
+    text(copy.completion, 91, 1364, 39, 'completion', sans, 565);
+    text(copy.timeLabel, 728, 1266, 16, 'muted', mono, 454);
+    text(copy.timeCode, 724, 1349, 76, 'text', mono, 472);
     ctx.restore();
   }
   function mount(parent) {
