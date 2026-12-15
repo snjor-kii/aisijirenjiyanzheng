@@ -71,11 +71,16 @@
       dot(x, y, r, fill) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = color(fill); ctx.fill(); },
       opacity(value) { ctx.globalAlpha = value; }
     });
+    ctx.restore();
+    // Keep baselines anchored to the frame, but scale glyphs uniformly by width.
+    const sx = ctx.canvas.width / 1280, sy = ctx.canvas.height / 1563;
+    ctx.save();
+    ctx.scale(sx, sx);
     const text = (value, x, y, size, fill, family, maxWidth) => {
       ctx.font = size + 'px ' + family;
       const width = ctx.measureText(value).width;
       if (width > maxWidth) ctx.font = size * maxWidth / width * .999 + 'px ' + family;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color(fill); ctx.fillText(value, x, y);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color(fill); ctx.fillText(value, x, y * sy / sx);
     };
     text(copy.eyebrow, 86, 60, 25, 'text', mono, 690);
     text(copy.identity, 91, 1408, 52, 'text', sans, 565);

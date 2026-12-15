@@ -426,7 +426,7 @@
     return {
       eyebrow: copy('export.eyebrow'),
       identity: state.name === null ? '' : state.name ? copy('export.identity', { name: state.name }) : copy('export.anonymous'),
-      completion: ordinal ? copy('export.completion', { ordinal }) : copy('export.unnumbered'),
+      completion: DEMO ? copy('export.demoCompletion') : ordinal ? copy('export.completion', { ordinal }) : copy('export.completed'),
       timeLabel: copy(first && state.verifiedAt ? 'export.timeLabel' : 'export.timeMissing'),
       timeCode: (first?.hhmm || '----') + (state.verifiedAt?.hhmm || '----')
     };

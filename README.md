@@ -39,8 +39,8 @@
 - PNG 为 **1252×1843**，直接在用户原人物背景内绘制装饰和铭牌。
 - 保留完整的人物与 AIR ROBOT 图样，加入切角边框、斜杠、网点、电路线和 `AIR` 摩斯码（`.- / .. / .-.`）。
 - 命名身份显示 `ID : 用户ID`；匿名严格显示 `匿名：`。身份与完成序数分开。
-- 真实编号使用 `1st`、`2nd`、`3rd`、`11th`、`21st` 等序数词。未取得编号时显示「已完成人机验证 · 未编号」，不填 `Xth`、演示人数或虚构编号。
-- 删除「记忆已显影」「03 CHECK-INS / 09 TILES」「DEMO / 不计入正式编号」「MEMORY MEMENTO」，保留 `VERIFICATION COMPLETE`。Demo 的演示说明留在界面，不进入纪念图。
+- 正式编号使用 `1st`、`2nd`、`3rd`、`11th`、`21st` 等序数词。未取得编号时只显示「已完成人机验证」。Demo 的海报使用明确标注的示例编号，不提交正式记录。
+- 保留 `VERIFICATION COMPLETE`，预览与导出文字均按宽度等比缩放。
 - 长 ID／配置文字在对应铭牌区域内缩小，避免越界；建议文案保持简短。
 
 ### 时间编码与旧进度
@@ -98,7 +98,7 @@
 
 ### 配置与离线构建
 
-所有新增网页与纪念图文字在 `content.json` 中配置：`detail.headerTitle`、`detail.closeGlyph`、各首 `artworkTracks.performers`／`lyrics`、`export.identity`／`anonymous`／`completion`／`unnumbered`／`timeLabel`／`timeMissing`。`{title}`、`{name}`、`{ordinal}` 等为动态插值。人物原图中的题字不是网页文案。
+纪念图文案在 `content.json` 的 `export` 中配置。人物原图中的题字不是网页文案。
 
 配置读取失败／无效JSON回退到随包默认，字段缺失／错类型逐项回退并提示。仅接受HTTPS链接，文字不执行HTML。请不要修改固定版本、站点ID、数组长度或逻辑数组顺序。
 

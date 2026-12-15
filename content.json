@@ -36,7 +36,7 @@
     "regenerate": "重新生成",
     "hint": "长按图片或点击保存，将明信片与这次打卡记忆一起留下。",
     "disclaimer": "编号按匿名浏览器记录统计，不代表实名认证或到场鉴权；纪念图不作为奖品核销凭证。",
-    "imageAlt": "超级电脑完整人物原图，科技铭牌显示个人ID或匿名、真实完成序数或未编号状态，以及首站和验证时间编码",
+    "imageAlt": "超级电脑人物纪念图，包含署名、完成状态和时间码",
     "save": "保存纪念图",
     "goMessage": "去写下寄语",
     "retryRank": "重试领取编号",
@@ -244,12 +244,12 @@
     "closeGlyph": "×"
   },
   "rank": {
-    "demo": "DEMO · 演示完成，不领取正式编号",
+    "demo": "DEMO · 显示示例编号，不计入正式统计",
     "ready": "你是第 {rank} 位完成人机验证的人",
     "pending": "正在领取完成编号…",
     "unconfigured": "编号服务未接入 · 验证记录已保存",
     "storage": "当前浏览器无法保存编号，验证记录仍可留念",
-    "offline": "当前离线，暂未取得编号；可先保存无编号纪念图",
+    "offline": "当前离线，联网后可重试领取编号",
     "error": "暂未取得编号；可重试，九格进度不会清空",
     "idle": "完成编号尚未领取"
   },
@@ -259,7 +259,8 @@
     "identity": "ID : {name}",
     "anonymous": "匿名：",
     "completion": "{ordinal} 已完成人机验证",
-    "unnumbered": "已完成人机验证 · 未编号",
+    "completed": "已完成人机验证",
+    "demoCompletion": "DEMO · 1st 已完成人机验证",
     "timeLabel": "TIME CODE",
     "timeMissing": "TIME CODE / 记录不全"
   },
