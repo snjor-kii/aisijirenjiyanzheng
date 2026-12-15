@@ -139,3 +139,10 @@ dialog.identity-modal{margin:auto auto 0;width:min(100%,460px);border-radius:0;b
 }
 #grid.glow-paused .collected .halo,#grid.glow-paused .collected::after{animation-play-state:paused}
 @keyframes green-breath{0%,100%{opacity:.31}50%{opacity:1}}
+
+/* Only the confirmed composite should expose the native image menu. */
+.postcard:not(.saveable),.motion-layer,.motion-layer *{
+  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none
+}
+.is-revealed .grid{pointer-events:none}
+.postcard:not(.saveable){pointer-events:none}

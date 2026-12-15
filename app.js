@@ -11,11 +11,20 @@
   const STORE = DEMO ? 'aisiji-demo-checkin-v1' : 'aisiji-checkin-v1';
   const COUNTER = window.AIRCounter;
   const MEMORY = window.AIRMemento;
-  const shell = MEMORY.mount($('#artStage'));
+  // Keep the clean artwork detached. Only flattened PNGs enter the page.
+  const poster = $('#postcard');
+  const artwork = new Image();
+  artwork.fetchPriority = 'high';
+  artwork.src = poster.dataset.source;
+  for (const type of ['contextmenu', 'dragstart']) {
+    $('#artStage').addEventListener(type, event => {
+      if (busy || (state.revealed && !poster.classList.contains('saveable'))) event.preventDefault();
+    }, true);
+  }
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const pad = n => String(n).padStart(2, '0');
-  let state = { schema: 3, arrivals: [], arrivalTimes: {}, verifiedAt: null, opened: [], spots: [], name: null, revealed: false }, busy = false, storageAvailable = true, resultUrl = '', toastTimer, returnFocus = null, resultGeneration = 0;
+  let state = { schema: 3, arrivals: [], arrivalTimes: {}, verifiedAt: null, opened: [], spots: [], name: null, revealed: false }, busy = false, storageAvailable = true, posterKey = '', toastTimer, returnFocus = null, resultGeneration = 0;
   function normalize(saved) {
     const ids = values => [...new Set(Array.isArray(values) ? values.filter(id => SPOTS.some(s => s.id === id)) : [])];
     const arrivals = ids([2, 3].includes(saved?.schema) ? saved.arrivals : saved?.spots);
@@ -108,7 +117,7 @@
   }
   let postcardTask = null, decodedSource = '';
   function ensurePostcard() {
-    const image = $('#postcard');
+    const image = artwork;
     if (decodedSource === image.src && image.complete && image.naturalWidth) return Promise.resolve(image);
     if (postcardTask) return postcardTask;
     postcardTask = new Promise((resolve, reject) => {
@@ -144,15 +153,18 @@
     try {
       await ensurePostcard();
       if (!state.verifiedAt) state.verifiedAt = clickedAt;
-      resultUrl = ''; save();
+      save();
       COUNTER.request();
+      await document.fonts?.ready;
+      const composite = composePoster();
+      await poster.decode?.();
       const board = $('#board');
       const tilt = getComputedStyle(board).transform;
       board.classList.add('is-flipping');
       if (!reducedMotion.matches && board.animate && !document.hidden) {
         await board.animate([{transform:tilt}, {transform:'none'}], {duration:180, easing:'ease-out'}).finished.catch(() => {});
       }
-      await window.AIRMotion.turn(true, () => { state.revealed = true; render(); });
+      await window.AIRMotion.turn(true, () => { state.revealed = true; render(); }, composite);
       save();
       $('#postcard').focus({ preventScroll: true });
     } catch { toast(copy('toast.postcardFailed')); }
@@ -181,10 +193,6 @@
       button.addEventListener('click', () => openTile(index));
       const canvas = button.querySelector('canvas'); canvas.width = canvas.height = 320;
       artCanvases.push({ canvas, ctx: canvas.getContext('2d'), index });
-      const back = button.querySelector('.tile-back');
-      back.style.backgroundImage = `url("${$('#postcard').src}")`;
-
-
     });
     arrangeTiles(); render();
   }
@@ -241,9 +249,9 @@
     $('#verify').classList.toggle('is-ready', count === 3 && !busy);
     $('#board').classList.toggle('is-revealed', state.revealed);
     if (!state.revealed && !busy) $('#board').classList.remove('is-merging');
-    $('#postcard').hidden = !state.revealed;
-    shell.node.hidden = !state.revealed;
-    if (state.revealed) shell.update(mementoCopy(DEMO ? null : COUNTER.rank));
+    poster.hidden = !state.revealed;
+    if (busy || state.name === null) poster.classList.remove('saveable');
+    if (state.revealed) refreshPoster();
     $('#challengeHead').hidden = state.revealed;
     $('.verification-label').hidden = state.revealed;
     $('.terminal-decor').hidden = state.revealed;
@@ -359,7 +367,6 @@
     }
     state.opened.push(index);
     state = normalize(state);
-    resultUrl = '';
     save();
     render();
     if (!reducedMotion.matches && Element.prototype.animate) {
@@ -374,7 +381,7 @@
     mergeProgress();
     const repeat = arrived(id);
     if (!repeat) {
-      state.arrivals.push(id); state.arrivalTimes[id] = MEMORY.captureTime(); resultUrl = '';
+      state.arrivals.push(id); state.arrivalTimes[id] = MEMORY.captureTime();
     }
     state = normalize(state); save(); render();
     if (innerWidth <= 700 && !state.revealed) $('#board').scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'center' });
@@ -414,7 +421,7 @@
     input.oninput = () => { preview(); $('#inputError').textContent = ''; input.removeAttribute('aria-invalid'); };
     $('#idAnon').onclick = () => setId('');
   }
-  function setId(name) { state.name = name; resultUrl = ''; save(); render(); closeModal(); showResult(); }
+  function setId(name) { state.name = name; save(); render(); closeModal(); showResult(); }
   function rankStatus() {
     if (DEMO) return copy('rank.demo');
     if (COUNTER.rank) return copy('rank.ready', { rank: COUNTER.rank });
@@ -425,32 +432,48 @@
     const ordinal = DEMO ? '' : MEMORY.ordinal(rank);
     return {
       eyebrow: copy('export.eyebrow'),
-      identity: state.name === null ? '' : state.name ? copy('export.identity', { name: state.name }) : copy('export.anonymous'),
+      identity: state.name === null ? 'ID : —' : state.name ? copy('export.identity', { name: state.name }) : copy('export.anonymous'),
       completion: DEMO ? copy('export.demoCompletion') : ordinal ? copy('export.completion', { ordinal }) : copy('export.completed'),
       timeLabel: copy(first && state.verifiedAt ? 'export.timeLabel' : 'export.timeMissing'),
       timeCode: (first?.hhmm || '----') + (state.verifiedAt?.hhmm || '----')
     };
   }
-  async function makeResult() {
-    if (document.fonts?.ready) await document.fonts.ready;
-    const image = await ensurePostcard();
-    const rank = await COUNTER.request();
+  function composePoster() {
+    const fields = mementoCopy(DEMO ? null : COUNTER.rank);
+    const key = JSON.stringify(fields);
+    if (posterKey === key) return poster.src;
+    poster.classList.remove('saveable');
     const c = document.createElement('canvas');
-    c.width = image.naturalWidth; c.height = image.naturalHeight;
+    c.width = artwork.naturalWidth; c.height = artwork.naturalHeight;
     const ctx = c.getContext('2d');
     if (!ctx) throw Error('Canvas unavailable');
-    MEMORY.draw(ctx, image, mementoCopy(rank));
-    return c.toDataURL('image/png');
+    MEMORY.draw(ctx, artwork, fields);
+    const png = c.toDataURL('image/png');
+    if (!png.startsWith('data:image/png')) throw Error('PNG unavailable');
+    poster.src = png;
+    posterKey = key;
+    return png;
+  }
+  async function refreshPoster() {
+    try {
+      await Promise.all([ensurePostcard(), document.fonts?.ready]);
+      if (!state.revealed) return;
+      const png = composePoster();
+      await poster.decode?.();
+      if (poster.src === png) poster.classList.toggle('saveable', !busy && state.name !== null);
+    } catch {
+      if (state.revealed && poster.complete) toast(copy('toast.postcardFailed'));
+    }
   }
   async function showResult() {
     openModal(copy('done.code'), `<section class="modal-content"><h2 id="modalTitle">${esc(copy('done.title'))}</h2><p class="rank-status" id="rankStatus" role="status">${esc(rankStatus())}</p><figure class="reward"><span class="reward-loading" id="resultLoading">${esc(T.done.loading)}</span><img id="resultImg" alt="${esc(copy('done.imageAlt'))}" hidden></figure><p class="small-note">${esc(T.done.hint)}<br>${esc(copy('done.disclaimer'))}</p><button class="button" id="saveImage" type="button" disabled>${esc(T.done.save)}</button><a class="button secondary" href="${esc(safeUrl(T.links.messages))}" target="_blank" rel="noopener">${esc(T.done.goMessage)}</a><button class="button secondary rank-retry" id="retryRank" type="button" hidden>${esc(copy('done.retryRank'))}</button><button class="button secondary" id="editId" type="button">${esc(copy('done.editId'))}</button></section>`);
     const generation = ++resultGeneration;
     $('#editId').onclick = askId;
-    $('#retryRank').onclick = () => { resultUrl = ''; showResult(); };
+    $('#retryRank').onclick = showResult;
     try {
-      const generated = resultUrl || await makeResult();
+      await Promise.all([ensurePostcard(), document.fonts?.ready, COUNTER.request()]);
       if (generation !== resultGeneration || !$('#modal').open || !$('#resultImg')) return;
-      resultUrl = generated;
+      const resultUrl = composePoster();
       $('#rankStatus').textContent = rankStatus();
       $('#retryRank').hidden = Boolean(COUNTER.rank) || !COUNTER.configured;
       $('#resultImg').src = resultUrl; $('#resultImg').hidden = false; $('#resultLoading').hidden = true;
@@ -481,7 +504,7 @@
       state.arrivals = state.arrivals.filter(value => value !== id);
       state.opened = state.opened.filter(index => owner(index).id !== id);
       delete state.arrivalTimes[id]; state.verifiedAt = null;
-      state.revealed = false; state = normalize(state); resultUrl = ''; closeModal(); save(); render();
+      state.revealed = false; state = normalize(state); closeModal(); save(); render();
       $('#demoFeedback').textContent = copy('demo.clearFeedback', spot);
     });
   }
@@ -509,8 +532,7 @@
     lastTap = performance.now(); const ring = document.createElement('span'); ring.className = 'tap-ring'; ring.style.left = event.clientX + 'px'; ring.style.top = event.clientY + 'px'; document.body.append(ring); setTimeout(() => ring.remove(), 650);
   }, { passive: true, capture: true });
   window.addEventListener('counterstatus', () => {
-    if (COUNTER.status === 'ready') resultUrl = '';
-    if (state.revealed) shell.update(mementoCopy(DEMO ? null : COUNTER.rank));
+    if (state.revealed && COUNTER.status === 'ready') refreshPoster();
     if ($('#rankStatus')) $('#rankStatus').textContent = rankStatus();
   });
   window.addEventListener('storage', event => {
@@ -518,7 +540,7 @@
     if (event.key !== STORE || busy) return;
     try {
       state = normalize(JSON.parse(event.newValue || '{}'));
-      resultUrl = ''; closeModal(); render();
+      closeModal(); render();
     } catch { /* Invalid external storage does not change the current session. */ }
   });
   if (DEMO) buildDemo();

@@ -19,7 +19,7 @@
     return node;
   }
   // Only transform/opacity change during the turn; the real page is laid out once underneath.
-  async function turn(forward, commit) {
+  async function turn(forward, commit, posterUrl) {
     if (reduced.matches || document.hidden || typeof Element.prototype.animate !== 'function') {
       commit(); return;
     }
@@ -50,6 +50,7 @@
           cell.className = 'tile is-done motion-cell'; cell.dataset.position = tile.dataset.position;
           Object.assign(cell.style, { left: r.x - start.x + 'px', top: r.y - start.y + 'px', width: r.width + 'px', height: r.height + 'px' });
           const inner = clean(tile.querySelector('.tile-inner').cloneNode(true));
+          inner.querySelector('.tile-back').style.backgroundImage = `url("${posterUrl}")`;
           const from = tile.querySelector('canvas'), to = inner.querySelector('canvas');
           to.width = from.width; to.height = from.height; to.getContext('2d').drawImage(from, 0, 0);
           cell.append(inner); layer.append(cell);
@@ -64,7 +65,7 @@
       reduced.addEventListener('change', stop);
       timer = setTimeout(stop, duration(forward ? '--flip-duration' : '--back-duration') + 500);
       apply();
-      // Give ResizeObserver and the batched text fit a frame before the shell clone.
+      // Wait for the target layout before measuring the merged tiles.
       const prepared = new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       await Promise.race([prepared, stopped]);
       if (interrupted) return;
@@ -83,8 +84,6 @@
           const merged = `translate(${x}px,${y}px) scale(${start.width / 3 / rect.width},${start.height / 3 / rect.height})`;
           animate(cell, [{ transform: 'none', offset: 0 }, { transform: 'none', offset: .55 }, { transform: merged, offset: 1 }], { duration: total, easing: ease });
         }
-        const shell = floating($('#mementoShell'), target, 'motion-shell'); layers.push(shell);
-        animate(shell, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: .8 }, { opacity: 1, offset: 1 }], { duration: total, easing: ease });
       } else animate(layer, [{ transform: 'none', opacity: 1 }, { transform: moved, opacity: 0 }], { duration: total, easing: ease });
       window.addEventListener('resize', stop, { passive: true });
       window.addEventListener('scroll', stop, { passive: true });
